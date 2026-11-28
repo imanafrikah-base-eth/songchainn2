@@ -43,6 +43,7 @@ import { pickHeroSong } from '@/lib/heroPick';
 import { useFrontStore } from '@/hooks/useFrontStore';
 import { earnedPlacement } from '@/lib/placement';
 import { GenreExplorer } from '@/components/GenreExplorer';
+import { ArtistsInMotion } from '@/components/ArtistsInMotion';
 import { MoshaIntroPopup, useMoshaIntroTrigger } from '@/components/MoshaIntroPopup';
 import { AUTH_PROVIDERS, WORLDS_ENABLED } from '@/lib/features';
 
@@ -973,7 +974,7 @@ export default function Auth() {
               id="listen-free"
               className="relative isolate overflow-hidden rounded-2xl border border-border bg-secondary/30 p-4 md:p-5 mb-6"
             >
-              <TileBackdrop image={CARD_TILES.dailyMix} opacity={0.22} />
+              <ArtistsInMotion faces={landingFaces} className="w-[62%] sm:w-[50%] lg:w-[46%]" />
               <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold flex items-center gap-1.5 mb-1">
                 <Headphones className="w-3.5 h-3.5" />
                 Free to listen

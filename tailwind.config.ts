@@ -88,6 +88,8 @@ export default {
       },
       keyframes: {
         drift: { from: { transform: "translateX(0)" }, to: { transform: "translateX(-50%)" } },
+        "drift-up": { from: { transform: "translateY(0)" }, to: { transform: "translateY(-50%)" } },
+        "drift-down": { from: { transform: "translateY(-50%)" }, to: { transform: "translateY(0)" } },
         shimmer: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(300%)" } },
         "accordion-down": {
           from: { height: "0" },
@@ -126,6 +128,8 @@ export default {
         "scale-in": "scale-in 0.3s ease-out forwards",
         "slide-in-right": "slide-in-right 0.4s ease-out forwards",
         "progress": "progress 0.5s ease-out forwards",
+        "drift-up": "drift-up 40s linear infinite",
+        "drift-down": "drift-down 40s linear infinite",
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
