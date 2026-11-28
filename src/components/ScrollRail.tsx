@@ -70,7 +70,8 @@ export function ScrollRail({
       <ul
         ref={ref}
         className={cn(
-          'flex overflow-x-auto scrollbar-hide overscroll-x-contain',
+          // Items never shrink: a rail scrolls, it does not squash its chips into each other.
+          'flex overflow-x-auto scrollbar-hide overscroll-x-contain [&>li]:shrink-0',
           // Fade whichever edge has more behind it.
           canLeft && canRight
             ? '[mask-image:linear-gradient(to_right,transparent,black_2.5rem,black_calc(100%-2.5rem),transparent)]'

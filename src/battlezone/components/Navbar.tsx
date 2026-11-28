@@ -43,20 +43,20 @@ const Navbar = () => {
             <img src={wavewarzLogo} alt="WaveWarz Africa" className="h-9 w-auto max-w-[9rem] object-contain sm:h-10 sm:max-w-none" />
           </AppLink>
 
-          <div className="hidden lg:flex items-center gap-1">
+          <div className="hidden min-w-0 lg:flex items-center gap-0.5 2xl:gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               return (
                 <AppLink
                   key={item.path}
                   to={item.path}
-                  className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium 2xl:px-3 transition-colors ${
                     isHere(location.pathname, item.path)
                       ? "text-primary bg-primary/10"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <Icon className="hidden h-4 w-4 shrink-0 2xl:block" />
                   {item.label}
                 </AppLink>
               );
@@ -99,7 +99,7 @@ const Navbar = () => {
             {profile && (
               <div className="hidden lg:flex items-center gap-2">
                 <Avatar profile={profile} />
-                <span className="hidden xl:inline max-w-[10rem] truncate text-sm font-medium text-foreground">
+                <span className="hidden 2xl:inline max-w-[10rem] truncate text-sm font-medium text-foreground">
                   {profile.display_name || profile.username}
                 </span>
                 <button
