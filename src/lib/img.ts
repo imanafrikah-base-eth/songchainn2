@@ -50,6 +50,11 @@ function pickWidth(cssPx: number): number {
  */
 export function thumb(src: string | null | undefined, cssPx: number): string | undefined {
   if (!src) return undefined;
+  // Cloudflare Images resizes itself: swap the variant for a flexible width.
+  // Profile photos live there at full size (IMan's is 942 KB; at 96 px it is
+  // 4 KB), and a phone on mobile data showed the initial instead (1 Dec 2026).
+  const cf = cloudflareSized(src, cssPx);
+  if (cf) return cf;
   if (!optimizerAvailable()) return src;
   let url: URL;
   try {
@@ -68,8 +73,18 @@ export function thumb(src: string | null | undefined, cssPx: number): string | u
   return `/_vercel/image?url=${encodeURIComponent(target)}&w=${pickWidth(cssPx)}&q=${THUMB_QUALITY}`;
 }
 
+const CF_IMAGES = /^https:\/\/imagedelivery\.net\/([^/]+)\/([^/]+)\/[^/?#]+$/i;
+
+function cloudflareSized(src: string, cssPx: number): string | null {
+  const m = CF_IMAGES.exec(src);
+  if (!m) return null;
+  return `https://imagedelivery.net/${m[1]}/${m[2]}/w=${pickWidth(cssPx)},fit=cover`;
+}
+
 /** The original address behind a thumb() URL, or null when it is not one. */
 export function originalOf(optimized: string): string | null {
+  const cf = /^(https:\/\/imagedelivery\.net\/[^/]+\/[^/]+)\/w=\d+,fit=cover$/i.exec(optimized);
+  if (cf) return `${cf[1]}/original`;
   const at = optimized.indexOf('/_vercel/image?');
   if (at === -1) return null;
   try {

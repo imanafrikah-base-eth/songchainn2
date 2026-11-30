@@ -374,7 +374,7 @@ export default function AudienceProfile() {
           {/* Avatar */}
           <div className="relative inline-block">
             <Avatar className="w-32 h-32 mx-auto border-4 border-background shadow-xl">
-              <AvatarImage src={profile.avatar_url || ''} onError={handleImageError} />
+              <AvatarImage sizePx={128} src={profile.avatar_url || ''} onError={handleImageError} />
               <AvatarFallback className="text-4xl bg-primary/20 text-primary">
                 {profile.profile_name?.charAt(0) || '?'}
               </AvatarFallback>
