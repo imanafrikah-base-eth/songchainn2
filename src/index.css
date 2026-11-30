@@ -743,6 +743,20 @@ body {
   min-width: 0;
 }
 
+/* A heading never splits inside a word (IMan, 30 Nov 2026: "Communit / y" on
+   a 360px phone). The min-width reset above let a heading in a flex row shrink
+   narrower than its own word, and body's overflow-wrap then broke the word to
+   fit. A heading's floor is its longest word; it still wraps between words.
+   Headings that truncate or clamp on purpose keep min-width 0. */
+.flex > :is(h1, h2, h3, h4, h5, h6):not(.truncate):not(.min-w-0):not([class*='line-clamp']),
+.grid > :is(h1, h2, h3, h4, h5, h6):not(.truncate):not(.min-w-0):not([class*='line-clamp']) {
+  min-width: min-content;
+}
+:is(h1, h2, h3):not(.truncate):not([class*='break-']) {
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+
 /* Mo$ha versus the feed's action rail.
 
    The agent docks bottom-right. So does the feed's like/comment/share column,
@@ -963,6 +977,15 @@ body[data-feed-open='true'] .agent-tab-button {
 
 .agent-tab {
   transition: opacity 180ms ease, transform 180ms ease;
+}
+
+/* Where the dock is on screen, Mo$ha lives IN it (30 Nov 2026). A tab floating
+   over the page always lands on something at some scroll position; on
+   Community it sat on the Listeners tab. The dock is chrome, so is he. */
+@media (max-width: 1023px) {
+  body[data-dock='on'] .agent-tab {
+    display: none;
+  }
 }
 
 body[data-scrolling='true'] .agent-tab {

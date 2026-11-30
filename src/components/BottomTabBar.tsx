@@ -1,14 +1,13 @@
 import { useProfilePath } from '@/hooks/useProfilePath';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LogOut, Search } from 'lucide-react';
+import { LogOut, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useSafePlayerState } from '@/context/PlayerContext';
 import { useAuth } from '@/context/AuthContext';
 import { useRoomOnlineCount } from '@/hooks/useRoomOnlineCount';
-import { SearchModal } from '@/components/SearchModal';
 import { NAV_HOME, resolveNavGroups, isGroupActive, type NavGroup } from './navGroups';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
@@ -22,15 +21,24 @@ export function BottomTabBar() {
   const { user, isArtist } = useAuth();
   const roomOnlineCount = useRoomOnlineCount({ roomId: 'global', viewerUserId: user?.id });
   const profilePath = useProfilePath();
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
 
   const groups = resolveNavGroups(profilePath, Boolean(isArtist));
   const [music, community, you] = groups;
 
+  const hidden = Boolean(currentSong) || location.pathname === '/install';
+  // While the dock is up, Mo$ha is one of its tabs and the floating tab hides
+  // (index.css, body[data-dock='on']), so nothing sits over the page.
+  useEffect(() => {
+    if (hidden) return;
+    document.body.dataset.dock = 'on';
+    return () => {
+      delete document.body.dataset.dock;
+    };
+  }, [hidden]);
+
   // Hide tab bar when music is playing — player takes its place
-  if (currentSong) return null;
-  if (location.pathname === '/install') return null;
+  if (hidden) return null;
 
   const homeActive = location.pathname === NAV_HOME.path;
 
@@ -75,13 +83,16 @@ export function BottomTabBar() {
                 roomOnlineCount={roomOnlineCount}
               />
 
+              {/* Search lives in the top bar on every page, so this slot is
+                  Mo$ha's: he used to float over the page and cover controls. */}
               <button
                 type="button"
-                onClick={() => setIsSearchOpen(true)}
+                aria-label="Open Mo$ha"
+                onClick={() => window.dispatchEvent(new CustomEvent('songchainn:open-mosha'))}
                 className="relative flex h-full flex-1 min-w-0 flex-col items-center justify-center gap-1 text-muted-foreground transition-transform hover:text-foreground active:scale-90"
               >
-                <Search className="h-5 w-5" />
-                <span className="text-[10px] font-semibold leading-none text-muted-foreground">Search</span>
+                <Sparkles className="h-5 w-5" />
+                <span className="text-[10px] font-semibold leading-none text-muted-foreground">Mo$ha</span>
               </button>
 
               <GroupTab
@@ -101,8 +112,6 @@ export function BottomTabBar() {
           </div>
         </motion.nav>
       </AnimatePresence>
-
-      <SearchModal open={isSearchOpen} onOpenChange={setIsSearchOpen} />
     </>
   );
 }

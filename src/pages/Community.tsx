@@ -549,14 +549,14 @@ export default function Community() {
               />
             </div>
             <div className="relative z-10 flex flex-col gap-3">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-primary/10">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <div className="shrink-0 p-2 rounded-xl bg-primary/10">
                   <Users className="w-6 h-6 text-primary" />
                 </div>
-                <h1 className="font-heading text-2xl md:text-3xl font-bold text-foreground">
+                <h1 className="font-heading text-[clamp(1.375rem,6.5vw,1.875rem)] leading-tight font-bold text-foreground">
                   Community
                 </h1>
-                <Badge variant="secondary" className="ml-1">
+                <Badge variant="secondary">
                   {users.length} members
                 </Badge>
               </div>
@@ -595,10 +595,10 @@ export default function Community() {
                   <button
                     key={profile.user_id}
                     type="button"
-                    className="flex items-center gap-3 rounded-xl bg-background/60 px-3 py-2 text-left hover:bg-background/80 transition-colors"
+                    className="min-w-0 flex items-center gap-3 rounded-xl bg-background/60 px-3 py-2 text-left hover:bg-background/80 transition-colors"
                     onClick={() => void goToProfile(profile.user_id)}
                   >
-                    <Avatar className="w-10 h-10 border border-border">
+                    <Avatar className="shrink-0 w-10 h-10 border border-border">
                       <AvatarImage src={profile.avatar_url || ''} onError={handleImageError} />
                       <AvatarFallback className="bg-primary/20 text-primary text-sm font-bold">
                         {initial}
@@ -668,18 +668,18 @@ export default function Community() {
               theirs is actually out. */}
           <Tabs value={peopleTab} onValueChange={(v) => setPeopleTab(v as typeof peopleTab)}>
             <TabsList className="w-full sm:w-auto">
-              <TabsTrigger value="everyone" className="flex items-center gap-2">
-                <Users className="w-4 h-4" />
+              <TabsTrigger value="everyone" className="flex items-center gap-1.5 px-2.5 sm:px-3">
+                <Users className="hidden min-[380px]:block w-4 h-4" />
                 Everyone
                 <span className="text-[11px] tabular-nums text-muted-foreground">{peopleCounts.everyone}</span>
               </TabsTrigger>
-              <TabsTrigger value="artists" className="flex items-center gap-2">
-                <Music className="w-4 h-4" />
+              <TabsTrigger value="artists" className="flex items-center gap-1.5 px-2.5 sm:px-3">
+                <Music className="hidden min-[380px]:block w-4 h-4" />
                 Artists
                 <span className="text-[11px] tabular-nums text-muted-foreground">{peopleCounts.artists}</span>
               </TabsTrigger>
-              <TabsTrigger value="audience" className="flex items-center gap-2">
-                <Headphones className="w-4 h-4" />
+              <TabsTrigger value="audience" className="flex items-center gap-1.5 px-2.5 sm:px-3">
+                <Headphones className="hidden min-[380px]:block w-4 h-4" />
                 Listeners
                 <span className="text-[11px] tabular-nums text-muted-foreground">{peopleCounts.audience}</span>
               </TabsTrigger>
@@ -689,15 +689,15 @@ export default function Community() {
           {/* Sort Tabs */}
           <Tabs value={sortBy} onValueChange={(v) => handleSortChange(v as typeof sortBy)}>
             <TabsList className="w-full sm:w-auto">
-              <TabsTrigger value="newest" className="flex items-center gap-2">
+              <TabsTrigger value="newest" className="flex items-center gap-1.5 px-2.5 sm:px-3">
                 <Clock className="w-4 h-4" />
                 Newest
               </TabsTrigger>
-              <TabsTrigger value="popular" className="flex items-center gap-2">
+              <TabsTrigger value="popular" className="flex items-center gap-1.5 px-2.5 sm:px-3">
                 <TrendingUp className="w-4 h-4" />
                 Popular
               </TabsTrigger>
-              <TabsTrigger value="active" className="flex items-center gap-2">
+              <TabsTrigger value="active" className="flex items-center gap-1.5 px-2.5 sm:px-3">
                 <Sparkles className="w-4 h-4" />
                 Recent
               </TabsTrigger>
