@@ -608,7 +608,7 @@ export default function Community() {
                       <p className="text-sm font-semibold text-foreground truncate">
                         <ArtistName name={displayName} userId={profile.user_id} size={14} />
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-muted-foreground truncate">
                         {formatPresenceLabel(true, lastSeenByUserId[profile.user_id] ?? null)}
                       </p>
                     </div>

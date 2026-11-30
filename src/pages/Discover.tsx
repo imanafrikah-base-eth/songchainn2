@@ -578,12 +578,12 @@ export default function Discover() {
               <div className="relative overflow-hidden">
                 {/* glow removed */}
                 <div className="relative z-10">
-                  <motion.div variants={itemVariants} className="flex items-center justify-between gap-2 mb-4">
-                    <div className="flex items-center gap-2">
-                      <Sparkles className="w-5 h-5 text-primary" />
+                  <motion.div variants={itemVariants} className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <Sparkles className="w-5 h-5 text-primary shrink-0" />
                       <h2 className="font-heading text-xl font-semibold text-foreground">Featured Catalogs</h2>
                       {preferredGenres.length > 0 && (
-                        <Badge variant="secondary" className="text-xs">
+                        <Badge variant="secondary" className="block max-w-full truncate text-xs">
                           Based on your {preferredGenres[0]} likes
                         </Badge>
                       )}

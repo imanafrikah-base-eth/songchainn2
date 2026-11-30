@@ -882,7 +882,17 @@ export default function Auth() {
               <button type="button" onClick={handleBrowseWithoutAuthModal} className="hover:text-foreground transition-colors">Premium Music</button>
               <button type="button" onClick={() => navigate('/install')} className="hover:text-foreground transition-colors">Install App</button>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              {/* Mo$ha lives up here: floating, he covered cards and Show all buttons. */}
+              <button
+                type="button"
+                onClick={() => setIsMoshaOpen(true)}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 h-10 min-w-10 px-2.5 lg:px-3 rounded-xl border border-border/50 bg-muted/30 hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors"
+                aria-label="Call Mo$ha"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span className="hidden lg:inline text-xs">Mo$ha</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setIsSearchOpen(true)}
@@ -895,7 +905,7 @@ export default function Auth() {
               <Button
                 type="button"
                 variant="ghost"
-                className="rounded-full text-muted-foreground hover:text-foreground px-4"
+                className="rounded-full text-muted-foreground hover:text-foreground px-3 sm:px-4"
                 onClick={() => {
                   setAuthMode('signup');
                   setAuthView('email');
@@ -1135,7 +1145,7 @@ export default function Auth() {
                     </div>
                     <p className="text-sm font-medium text-foreground truncate">{catalog.title}</p>
                     <p className="text-xs text-muted-foreground truncate"><ArtistName name={catalog.artist} artistId={catalog.artistId} size={12} /></p>
-                    <p className="text-[11px] text-muted-foreground mt-1">{catalog.trackCount} tracks • {catalog.totalPlays.toLocaleString()} plays</p>
+                    <p className="text-[11px] text-muted-foreground mt-1">{catalog.trackCount} {catalog.trackCount === 1 ? 'track' : 'tracks'} • {catalog.totalPlays.toLocaleString()} plays</p>
                   </button>
                 ))}
               </div>
@@ -1147,7 +1157,7 @@ export default function Auth() {
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <h2 className="text-xl font-heading text-foreground">New Music</h2>
-                  <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-primary/15 text-primary">
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold bg-primary/15 text-primary">
                     <Sparkles className="w-3 h-3" />
                     Just Dropped
                   </span>
@@ -1174,7 +1184,7 @@ export default function Auth() {
                             Catalog
                           </span>
                           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-2 pb-1.5 pt-4">
-                            <p className="text-[10px] font-medium text-white/90">{release.songs.length} tracks</p>
+                            <p className="text-[10px] font-medium text-white/90">{release.songs.length} {release.songs.length === 1 ? 'track' : 'tracks'}</p>
                           </div>
                           <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity">
                             <div className="w-11 h-11 rounded-full gradient-primary flex items-center justify-center shadow-glow">
@@ -1416,7 +1426,7 @@ export default function Auth() {
             </div>
           </div>
         ) : (
-          <div className="fixed right-3 sm:right-5 bottom-24 z-[64] flex flex-col items-end gap-2">
+          <div className="pointer-events-none fixed right-3 sm:right-5 bottom-24 z-[64] flex flex-col items-end gap-2 [&>*:not(.pointer-events-none)]:pointer-events-auto">
             <MoshaIntroPopup
               placement="inline"
               show={moshaIntro.show}
@@ -1429,13 +1439,10 @@ export default function Auth() {
               onDismiss={moshaIntro.dismiss}
             />
             {moshaTransient && !moshaIntro.show && (
-              <div className="max-w-xs rounded-xl border border-border bg-background/95 px-3 py-2 text-xs text-foreground shadow-xl">
+              <div className="pointer-events-none max-w-xs rounded-xl border border-border bg-background/95 px-3 py-2 text-xs text-foreground shadow-xl">
                 {moshaTransient}
               </div>
             )}
-            <Button type="button" className="rounded-full h-10 px-4 gradient-primary text-primary-foreground" onClick={() => setIsMoshaOpen(true)}>
-              Call Mo$ha
-            </Button>
           </div>
         )}
 

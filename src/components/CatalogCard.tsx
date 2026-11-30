@@ -51,9 +51,9 @@ export function CatalogCard({ catalog, isNew, className }: CatalogCardProps) {
             {catalog.title}
           </h3>
           <p className="text-xs sm:text-sm text-muted-foreground truncate"><ArtistName name={catalog.artist} artistId={catalog.artistId} size={12} /></p>
-          <div className="mt-2 flex items-center justify-between text-[10px] sm:text-xs text-muted-foreground">
-            <span>{catalog.trackCount} tracks</span>
-            <span>{catalog.genre}</span>
+          <div className="mt-2 flex items-center justify-between gap-2 text-[10px] sm:text-xs text-muted-foreground">
+            <span className="shrink-0 whitespace-nowrap">{catalog.trackCount} {catalog.trackCount === 1 ? 'track' : 'tracks'}</span>
+            <span className="min-w-0 truncate text-right">{catalog.genre}</span>
           </div>
         </div>
       </motion.div>

@@ -632,8 +632,8 @@ export const SongCard = memo(function SongCard({ song, index = 0, variant = 'def
           </div>
         )}
 
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground tabular-nums flex items-center gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span className="text-xs text-muted-foreground tabular-nums flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-nowrap">
             {isSaved && (
               <span className="px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium">
                 Saved
@@ -642,7 +642,7 @@ export const SongCard = memo(function SongCard({ song, index = 0, variant = 'def
             <span title={`${exactCount(totalStreams)} streams`}>{compactCount(totalStreams)} streams</span>
             <span title={`${exactCount(totalLikes)} likes`}>{compactCount(totalLikes)} likes</span>
           </span>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             {totalPulses > 0 && (
               <span className="text-xs text-primary tabular-nums mr-1" title={`${exactCount(totalPulses)} pulses`}>
                 ❤️‍🔥 {compactCount(totalPulses)}
@@ -659,7 +659,7 @@ export const SongCard = memo(function SongCard({ song, index = 0, variant = 'def
               whileHover={{ scale: 1.08 }}
               whileTap={{ scale: 0.96 }}
               onClick={handleShareToFeed}
-              className="px-2 py-1 rounded-full text-[11px] font-medium text-foreground border border-border bg-primary/5 min-h-10"
+              className="shrink-0 whitespace-nowrap px-2 py-1 rounded-full text-[11px] font-medium text-foreground border border-border bg-primary/5 min-h-10"
             >
               Share to feed
             </motion.button>
