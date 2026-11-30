@@ -350,8 +350,18 @@ export default function Community() {
           }
           setUsers((prev) => {
             if (!prev.some((profile) => profile.user_id === id)) {
-              const added = normalizeProfile(updated);
-              return added ? [...prev, added] : prev;
+              // Somebody new. The live row skips the server's filter (test
+              // accounts, hidden profiles), so ask the same RPC the page loads
+              // from and add them only if it lists them (1 Dec 2026).
+              void (supabase as any)
+                .rpc('get_community_profiles', { p_limit: 300, p_offset: 0 })
+                .then(({ data }: { data: any[] | null }) => {
+                  const row = Array.isArray(data) ? data.find((r) => String(r.user_id) === id) : null;
+                  const added = row && rawHasRealName(row) ? normalizeProfile(row) : null;
+                  if (!added) return;
+                  setUsers((cur) => (cur.some((profile) => profile.user_id === id) ? cur : [...cur, added]));
+                });
+              return prev;
             }
             return prev.map((profile) =>
               profile.user_id === id
