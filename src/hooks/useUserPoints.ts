@@ -108,3 +108,49 @@ export function usePointsLeaderboard(limit = 50) {
     refetchInterval: 60_000,
   });
 }
+
+export type MusicianPeriod = 'week' | 'all';
+
+export interface MusicianEntry {
+  rank: number;
+  artistId: string;
+  userId: string | null;
+  displayName: string;
+  avatarUrl: string | null;
+  score: number;
+  plays: number;
+  pulses: number;
+  likes: number;
+  follows: number;
+  wins: number;
+}
+
+/**
+ * Top Musicians: verified artists ranked by what fans do with their music
+ * (get_musician_leaderboard: play 1, pulse 1, like 3, new follower 5, battle
+ * win 25). An artist's own plays, likes and follows never count.
+ */
+export function useMusicianLeaderboard(period: MusicianPeriod, limit = 100) {
+  return useQuery<MusicianEntry[]>({
+    queryKey: ['musician-leaderboard', period, limit],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc('get_musician_leaderboard', { _period: period, _limit: limit });
+      if (error || !Array.isArray(data)) return [];
+      return data.map((row: any) => ({
+        rank: Number(row.rank),
+        artistId: String(row.artist_id),
+        userId: row.user_id ? String(row.user_id) : null,
+        displayName: row.display_name || 'Artist',
+        avatarUrl: row.avatar_url || null,
+        score: Number(row.score ?? 0),
+        plays: Number(row.plays ?? 0),
+        pulses: Number(row.pulses ?? 0),
+        likes: Number(row.likes ?? 0),
+        follows: Number(row.follows ?? 0),
+        wins: Number(row.wins ?? 0),
+      }));
+    },
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+}
