@@ -15,6 +15,7 @@ import { VerificationRequestsPanel } from '@/components/admin/VerificationReques
 import { ArtistWalletsPanel } from '@/components/admin/ArtistWalletsPanel';
 import { FeatureRequestsPanel } from '@/components/admin/FeatureRequestsPanel';
 import { CoinQueuePanel } from '@/components/admin/CoinQueuePanel';
+import { useSetZaoMusicArtist, useZaoMusicArtists } from '@/hooks/useZaoMusic';
 const logo = '/songchainn-logo.webp';
 
 export default function Admin() {
@@ -22,6 +23,23 @@ export default function Admin() {
   const { data: popularityData } = useSongPopularity();
   const [activeTab, setActiveTab] = useState<'artists' | 'songs' | 'applications' | 'claims' | 'payouts' | 'requests' | 'coins'>('artists');
   const { songs: allSongs, artists } = useLiveCatalog();
+  const { data: zaoMusic } = useZaoMusicArtists();
+  const setZaoMusic = useSetZaoMusicArtist();
+  const toggleZaoMusic = (id: string, name: string, member: boolean) =>
+    setZaoMusic.mutate(
+      { artistId: id, member },
+      {
+        onSuccess: () =>
+          toast({
+            title: member ? `${name} is in ZAO Music` : `${name} left ZAO Music`,
+            description: member
+              ? 'Their Sparkz Hearth goes under ZAO Music on the next sync.'
+              : 'Their Sparkz Hearth stays where it is. Detaching it is done on Sparkz.',
+          }),
+        onError: (e: unknown) =>
+          toast({ title: 'Could not change ZAO Music', description: e instanceof Error ? e.message : String(e), variant: 'destructive' }),
+      },
+    );
 
   const songsWithRealStats = useMemo(() => {
     return allSongs.map(song => {
@@ -211,6 +229,21 @@ export default function Admin() {
                               edited. Deleting an artist from here was never
                               real, and the catalogue is live, so it is gone. */}
                           <div className="flex justify-end gap-2">
+                            {(() => {
+                              const inZao = zaoMusic?.has(artist.id) ?? false;
+                              return (
+                                <Button
+                                  size="sm"
+                                  variant={inZao ? 'secondary' : 'outline'}
+                                  aria-pressed={inZao}
+                                  disabled={!zaoMusic || setZaoMusic.isPending}
+                                  onClick={() => toggleZaoMusic(artist.id, artist.name, !inZao)}
+                                  title={inZao ? 'In ZAO Music. Tap to remove.' : 'Add to ZAO Music'}
+                                >
+                                  {inZao ? 'ZAO Music' : '+ ZAO Music'}
+                                </Button>
+                              );
+                            })()}
                             <Button asChild size="sm" variant="ghost" aria-label={`Open ${artist.name}'s page`}>
                               <Link to={artistPath(artist.id, artist.name)}>
                                 <ExternalLink className="w-4 h-4" />

@@ -3,10 +3,11 @@
 //   - A verified artist gets their own creator Hearth, owned by their wallet (no
 //     Farcaster), and a Spark on the SONGCHAINN Hearth: "<artist> joined SONGCHAINN".
 //   - Each song they release becomes a Spark on their own Hearth.
+//   - ZAO Music artists (zao_music_artists) go under the ZAO Music parent Hearth.
 //
 // SONGCHAINN is the source of truth: what to send comes from sparkz_pending_artists and
-// sparkz_pending_songs (migration 20261203000100), every link points back at
-// songchainn.xyz, and Sparkz's partner routes are idempotent, so a retry never makes a
+// sparkz_pending_songs (migrations 20261203000100, 20261204000100), every link points back
+// at songchainn.xyz, and Sparkz's partner routes are idempotent, so a retry never makes a
 // second Hearth or Spark. The partner token (SPARKZ_SONGCHAINN_TOKEN) is scoped on the
 // Sparkz side to SONGCHAINN Hearths only and is never admin there.
 //
@@ -14,7 +15,7 @@
 // the database already says, runs at most once a minute (sparkz_claim_run), and does
 // nothing at all until SPARKZ_SONGCHAINN_TOKEN is set. Deploy with verify_jwt off.
 //
-//   POST {}  ->  { ok, skipped? , artists: {sent, failed}, songs: {sent, failed} }
+//   POST {}  ->  { ok, skipped?, artists: {sent, failed, collectiveRefused}, songs: {sent, failed} }
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -75,22 +76,43 @@ Deno.serve(async (req) => {
     if (e) console.error("[sparkz-sync] record failed", kind, id, e.message);
   };
 
-  const result = { artists: { sent: 0, failed: 0 }, songs: { sent: 0, failed: 0 } };
+  const result = { artists: { sent: 0, failed: 0, collectiveRefused: 0 }, songs: { sent: 0, failed: 0 } };
 
   // Artists: a handful per run, so a backlog trickles onto Sparkz instead of flooding
-  // the SONGCHAINN Hearth and the approval queue at once.
+  // the SONGCHAINN Hearth and the approval queue at once. ZAO Music artists come first.
   const { data: artists, error: artistError } = await db.rpc("sparkz_pending_artists", { p_limit: 5 });
   if (artistError) return json({ ok: false, error: artistError.message }, 500);
-  for (const a of (artists ?? []) as { artist_id: string; name: string; image: string | null; wallet: string | null }[]) {
+  for (const a of (artists ?? []) as {
+    artist_id: string;
+    name: string;
+    image: string | null;
+    wallet: string | null;
+    collective: string | null;
+  }[]) {
     try {
       const artistUrl = `${SITE}/${toSlug(a.name)}`;
-      const hearth = await sparkz("/api/partners/songchainn/hearths", token, {
+      const base = {
         artist_id: a.artist_id,
         name: clip(a.name, 80),
         link: artistUrl,
         ...(a.image ? { image: a.image } : {}),
         ...(a.wallet ? { owner_wallet: a.wallet } : {}),
-      });
+      };
+      // ZAO Music artists (zao_music_artists) go under the ZAO Music parent Hearth. A Sparkz
+      // without collective support (before #523) refuses the field with a 400: the Hearth is
+      // still opened without it, and removing and re-adding the artist re-sends it later.
+      let hearth: Record<string, unknown>;
+      if (a.collective) {
+        try {
+          hearth = await sparkz("/api/partners/songchainn/hearths", token, { ...base, collective: a.collective });
+        } catch (err) {
+          if (!(err instanceof Error) || !/ 400(:|$)/.test(err.message)) throw err;
+          hearth = await sparkz("/api/partners/songchainn/hearths", token, base);
+          result.artists.collectiveRefused++;
+        }
+      } else {
+        hearth = await sparkz("/api/partners/songchainn/hearths", token, base);
+      }
       const slug = String(hearth.slug ?? "");
       if (!slug) throw new Error("Sparkz returned no Hearth slug");
       const joined = await sparkz("/api/partners/songchainn/sparks", token, {
