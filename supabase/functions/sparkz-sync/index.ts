@@ -40,6 +40,11 @@ export function toSlug(str: string): string {
 // Sparkz caps a Spark title at 120 characters.
 const clip = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`);
 
+// Sparkz is not ready for us yet: it does not accept the token (set here before Zaal set it
+// in Vercel), or the SONGCHAINN Hearth is not open. That is no artist's fault, so the run
+// stops without recording a failure: five recorded failures park an artist for good.
+class NotReady extends Error {}
+
 async function sparkz(path: string, token: string, body: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(`${SPARKZ}${path}`, {
     method: "POST",
@@ -48,6 +53,7 @@ async function sparkz(path: string, token: string, body: unknown): Promise<Recor
     signal: AbortSignal.timeout(15_000),
   });
   const out = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new NotReady("Sparkz does not accept the token yet");
   if (!res.ok || !(out as { ok?: boolean }).ok) {
     const why = (out as { error?: unknown }).error;
     throw new Error(`${path} ${res.status}${why ? `: ${typeof why === "string" ? why : JSON.stringify(why)}` : ""}`);
@@ -121,11 +127,17 @@ Deno.serve(async (req) => {
         kind: "moment",
         title: clip(`${a.name} joined SONGCHAINN`, 120),
         link: artistUrl,
+      }).catch((err: unknown) => {
+        if (err instanceof Error && /No Hearth with that slug/.test(err.message)) {
+          throw new NotReady(`the ${SONGCHAINN_HEARTH} Hearth is not open on Sparkz yet`);
+        }
+        throw err;
       });
       const spark = (joined.spark ?? {}) as { id?: string };
       await record("artist", a.artist_id, slug, spark.id ?? null, null);
       result.artists.sent++;
     } catch (err) {
+      if (err instanceof NotReady) return json({ ok: true, skipped: err.message, ...result });
       result.artists.failed++;
       await record("artist", a.artist_id, null, null, err instanceof Error ? err.message : String(err));
     }
@@ -148,6 +160,7 @@ Deno.serve(async (req) => {
       await record("song", s.song_id, s.hearth_slug, spark.id ?? null, null);
       result.songs.sent++;
     } catch (err) {
+      if (err instanceof NotReady) return json({ ok: true, skipped: err.message, ...result });
       result.songs.failed++;
       await record("song", s.song_id, s.hearth_slug, null, err instanceof Error ? err.message : String(err));
     }
