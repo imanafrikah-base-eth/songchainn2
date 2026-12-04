@@ -64,7 +64,9 @@ async function sparkz(path: string, token: string, body: unknown): Promise<Recor
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
 
-  const token = Deno.env.get("SPARKZ_SONGCHAINN_TOKEN") ?? "";
+  // Trimmed: a secret pasted into the dashboard can carry a stray space or newline, and
+  // Sparkz compares the header byte for byte.
+  const token = (Deno.env.get("SPARKZ_SONGCHAINN_TOKEN") ?? "").trim();
   if (token.length < 32) return json({ ok: true, skipped: "not configured" });
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
