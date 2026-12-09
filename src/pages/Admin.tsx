@@ -15,13 +15,14 @@ import { VerificationRequestsPanel } from '@/components/admin/VerificationReques
 import { ArtistWalletsPanel } from '@/components/admin/ArtistWalletsPanel';
 import { FeatureRequestsPanel } from '@/components/admin/FeatureRequestsPanel';
 import { CoinQueuePanel } from '@/components/admin/CoinQueuePanel';
+import { TokensPanel } from '@/components/admin/TokensPanel';
 import { useSetZaoMusicArtist, useZaoMusicArtists } from '@/hooks/useZaoMusic';
 const logo = '/songchainn-logo.webp';
 
 export default function Admin() {
   const { isAdmin, isLoading } = useAuth();
   const { data: popularityData } = useSongPopularity();
-  const [activeTab, setActiveTab] = useState<'artists' | 'songs' | 'applications' | 'claims' | 'payouts' | 'requests' | 'coins'>('artists');
+  const [activeTab, setActiveTab] = useState<'artists' | 'songs' | 'applications' | 'claims' | 'payouts' | 'requests' | 'coins' | 'tokens'>('artists');
   const { songs: allSongs, artists } = useLiveCatalog();
   const { data: zaoMusic } = useZaoMusicArtists();
   const setZaoMusic = useSetZaoMusicArtist();
@@ -167,6 +168,17 @@ export default function Admin() {
               <Wallet className="w-4 h-4 inline mr-2" />
               Coin queue
             </button>
+            <button
+              onClick={() => setActiveTab('tokens')}
+              className={`px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
+                activeTab === 'tokens'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-secondary text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Wallet className="w-4 h-4 inline mr-2" />
+              Tokens
+            </button>
           </div>
 
           {activeTab === 'claims' && (
@@ -183,6 +195,8 @@ export default function Admin() {
           {activeTab === 'requests' && <FeatureRequestsPanel />}
 
           {activeTab === 'coins' && <CoinQueuePanel />}
+
+          {activeTab === 'tokens' && <TokensPanel />}
 
           {/* Artists Tab */}
           {activeTab === 'artists' && (

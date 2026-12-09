@@ -64,6 +64,7 @@
     "@zoralabs/coins-sdk": "^0.7.1",
     "@zoralabs/protocol-sdk": "^0.13.22",
     "canvas-confetti": "^1.9.4",
+    "clanker-sdk": "5.1.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
