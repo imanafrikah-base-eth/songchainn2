@@ -7,13 +7,16 @@
 //   /embed/<artist-slug>/<song-slug> a one-song player page, safe to put in an iframe
 //
 // Licence (IMan, 10 Dec): anyone streaming SONGCHAINN music in their own system must hold
-// a portion of that song's coin. The amount is not decided yet, so the feed states the rule
-// and the player does not check holdings yet. When the amount is set, the check goes here.
+// at least LICENCE_MIN_TOKENS of that song's coin. The feed states the rule; the player does
+// not check wallets yet, because song coins are not live yet and a wallet proof is needed.
 
 const SITE = "https://songchainn.xyz";
 const LOGO = `${SITE}/songchainn-logo.webp`;
+// IMan, 10 Dec: 10,000 tokens of the song's coin (about 4 US cents at launch price).
+// IMan and Zaal stream without holding, as marketing for SONGCHAINN.
+export const LICENCE_MIN_TOKENS = 10_000;
 const LICENCE =
-  "Streaming SONGCHAINN music outside songchainn.xyz requires holding a portion of that song's coin. Credit the artist and link back to the song on songchainn.xyz.";
+  "Streaming SONGCHAINN music outside songchainn.xyz requires holding at least 10,000 tokens of that song's coin. Credit the artist and link back to the song on songchainn.xyz.";
 
 const slugOf = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
