@@ -13,6 +13,7 @@ import {
   type LaunchOutcome,
   type LaunchPlan,
 } from '@/lib/clankerLaunch';
+import { FeesClaim } from './FeesClaim';
 
 interface TokenRow {
   kind: ChainTokenKind;
@@ -24,6 +25,7 @@ interface TokenRow {
   tx_hash: string | null;
   status: 'sent' | 'live' | 'failed';
   error: string | null;
+  creator_wallet: string;
 }
 interface ArtistRow { artist_id: string; artist_name: string | null; wallet_address: string | null }
 interface SongRow { id: string; title: string | null; artist_id: string | null; artist_name: string | null; cover_art_url: string | null }
@@ -57,7 +59,7 @@ export function TokensPanel() {
     queryKey: ['chain-tokens-admin'],
     queryFn: async () => {
       const [t, s, a, songs] = await Promise.all([
-        db.from('chain_tokens').select('kind, ref_id, artist_id, name, symbol, token_address, tx_hash, status, error').order('launched_at'),
+        db.from('chain_tokens').select('kind, ref_id, artist_id, name, symbol, token_address, tx_hash, status, error, creator_wallet').order('launched_at'),
         db.from('chain_token_settings').select('buyer_wallet').eq('id', 1).maybeSingle(),
         db.from('artist_wallets').select('artist_id, artist_name, wallet_address').order('artist_name'),
         db.from('songs').select('id, title, artist_id, artist_name, cover_art_url').eq('is_published', true).order('created_at', { ascending: false }).limit(500),
@@ -186,6 +188,16 @@ export function TokensPanel() {
     >{label}</button>
   );
   const field = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground';
+  // One row per owner wallet: the escrow keeps one balance per wallet across all its tokens.
+  const feeOwners = Object.values(
+    tokens
+      .filter((t) => t.status === 'live' && t.creator_wallet)
+      .reduce<Record<string, { wallet: string; label: string }>>((acc, t) => {
+        const w = t.creator_wallet.toLowerCase();
+        acc[w] = acc[w] ? { wallet: w, label: `${acc[w].label}, $${t.symbol}` } : { wallet: w, label: `$${t.symbol}` };
+        return acc;
+      }, {}),
+  );
 
   return (
     <div className="space-y-6">
@@ -195,6 +207,8 @@ export function TokensPanel() {
           SONGCHAINN's own tokens on Base, launched on Clanker. Your wallet signs. The artist's wallet owns the token and earns from every trade.
         </p>
       </div>
+
+      <FeesClaim owners={feeOwners} />
 
       <section className="rounded-xl border border-border p-4 space-y-2">
         <h3 className="font-medium text-foreground">Buyer wallet</h3>

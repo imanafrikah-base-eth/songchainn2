@@ -188,3 +188,45 @@ export async function launchToken(
   const ok = done as { address: string; poolId?: string };
   return { ok: true, txHash, token: ok.address, poolId: ok.poolId ? String(ok.poolId) : null };
 }
+
+/*
+ * Creator fees. Clanker V5 keeps every recipient's tax share in its fee escrow, one balance
+ * per wallet and currency across all of that wallet's tokens, until someone claims it.
+ * claimFor(recipient, currency) may be sent by ANY wallet and always pays the recipient, so
+ * an admin can collect an artist's fees into the artist's own wallet and never touch them.
+ */
+const FEE_ESCROW: Address = '0x5dd237d1f716C65426CCd2FAe82B95109825FA61';
+const NATIVE: Address = '0x0000000000000000000000000000000000000000';
+const escrowAbi = [
+  { type: 'function', name: 'owed', stateMutability: 'view', inputs: [{ name: 'recipient', type: 'address' }, { name: 'currency', type: 'address' }], outputs: [{ name: '', type: 'uint256' }] },
+  { type: 'function', name: 'claimFor', stateMutability: 'nonpayable', inputs: [{ name: 'recipient', type: 'address' }, { name: 'currency', type: 'address' }], outputs: [] },
+] as const;
+
+/** ETH fees waiting in the escrow for this wallet, in wei. */
+export async function feesOwed(recipient: string): Promise<bigint> {
+  const publicClient = createPublicClient({ chain: base, transport: http(BASE_RPC_URL) });
+  // Cast: this repo's TS settings trip viem's generic inference on inline ABIs.
+  return (await publicClient.readContract({ address: FEE_ESCROW, abi: escrowAbi, functionName: 'owed', args: [recipient as Address, NATIVE] } as never)) as bigint;
+}
+
+/** Sends the escrow's ETH balance to `recipient` from the connected wallet. Returns the tx hash. */
+export async function claimFees(recipient: string): Promise<{ ok: true; txHash: string } | { ok: false; error: string }> {
+  if (!ADDR.test(recipient)) return { ok: false, error: 'Not a wallet address.' };
+  const provider = getWalletProvider();
+  if (!provider) return { ok: false, error: 'Connect a wallet first.' };
+  try {
+    const accounts = (await provider.request({ method: 'eth_requestAccounts' })) as string[];
+    const account = accounts?.[0] as Address | undefined;
+    if (!account) return { ok: false, error: 'Your wallet shared no address.' };
+    const chainHex = (await provider.request({ method: 'eth_chainId' })) as string;
+    if (Number.parseInt(chainHex, 16) !== BASE_CHAIN_ID) await switchToBaseChain(provider);
+    const wallet = createWalletClient({ account, chain: base, transport: custom(provider) });
+    const publicClient = createPublicClient({ chain: base, transport: http(BASE_RPC_URL) });
+    const txHash = await wallet.writeContract({ address: FEE_ESCROW, abi: escrowAbi, functionName: 'claimFor', args: [recipient as Address, NATIVE], account, chain: base } as never);
+    const r = await publicClient.waitForTransactionReceipt({ hash: txHash });
+    if (r.status !== 'success') return { ok: false, error: 'The claim failed on Base. Nothing was paid.' };
+    return { ok: true, txHash };
+  } catch (err) {
+    return { ok: false, error: plain(err) };
+  }
+}
