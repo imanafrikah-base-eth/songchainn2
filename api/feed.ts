@@ -99,15 +99,17 @@ export function toFeed(rows: Row[], paused: Set<string>, coins: Map<string, stri
 }
 
 async function loadFeed(): Promise<FeedSong[] | null> {
-  const [rows, paused, coins] = await Promise.all([
+  const [rows, paused, pageOnly, coins] = await Promise.all([
     rest<Row>("songs?select=id,title,artist_name,artist_id,audio_url,cover_art_url,created_at&is_published=eq.true&limit=2000"),
     rest<{ artist_id: string }>("paused_artists?select=artist_id"),
+    // Page-only artists (IMan, 11 Dec 2026): their music stays on their own page.
+    rest<{ artist_id: string }>("page_only_artists?select=artist_id"),
     rest<{ ref_id: string; token_address: string }>("chain_tokens?select=ref_id,token_address&kind=eq.song&status=eq.live"),
   ]);
   if (!rows) return null;
   return toFeed(
     rows,
-    new Set((paused ?? []).map((p) => p.artist_id)),
+    new Set([...(paused ?? []), ...(pageOnly ?? [])].map((p) => p.artist_id)),
     new Map((coins ?? []).map((c) => [c.ref_id, c.token_address])),
   );
 }

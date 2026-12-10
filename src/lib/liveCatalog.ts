@@ -10,19 +10,26 @@ import { ARTISTS, CATALOGS, SONGS, buildCatalogs, type Artist, type Catalog, typ
  * else (event handlers, the player, jobs). usePublishedCatalog feeds it.
  */
 export interface LiveCatalog {
+  /** Every song that may be listed anywhere: the Store, search, the Room, mixes. */
   songs: Song[];
+  /**
+   * Every song, page-only artists included (see page_only_artists). Only an artist's
+   * own page and their song pages read this; nothing else lists their music.
+   */
+  allSongs: Song[];
   artists: Artist[];
   catalogs: Catalog[];
   songById: Map<string, Song>;
   artistById: Map<string, Artist>;
 }
 
-function build(songs: Song[], artists: Artist[], catalogs: Catalog[]): LiveCatalog {
+function build(songs: Song[], artists: Artist[], catalogs: Catalog[], allSongs: Song[] = songs): LiveCatalog {
   return {
     songs,
+    allSongs,
     artists,
     catalogs,
-    songById: new Map(songs.map((s) => [String(s.id), s])),
+    songById: new Map(allSongs.map((s) => [String(s.id), s])),
     artistById: new Map(artists.map((a) => [String(a.id), a])),
   };
 }
@@ -33,6 +40,7 @@ let snapshot: LiveCatalog = build(SONGS, ARTISTS, CATALOGS);
 let lastSource: unknown = null;
 let lastReleases: unknown = null;
 let lastPaused: ReadonlySet<string> = NO_ONE;
+let lastPageOnly: ReadonlySet<string> = NO_ONE;
 const listeners = new Set<() => void>();
 
 /**
@@ -46,11 +54,13 @@ export function setLiveCatalog(
   publishedSongs: Song[],
   publishedArtists: Artist[],
   pausedArtistIds: ReadonlySet<string> = NO_ONE,
+  pageOnlyArtistIds: ReadonlySet<string> = NO_ONE,
 ): void {
-  if (source === lastSource && releases === lastReleases && pausedArtistIds === lastPaused) return;
+  if (source === lastSource && releases === lastReleases && pausedArtistIds === lastPaused && pageOnlyArtistIds === lastPageOnly) return;
   lastSource = source;
   lastReleases = releases;
   lastPaused = pausedArtistIds;
+  lastPageOnly = pageOnlyArtistIds;
 
   // An artist on a break is out of the catalogue altogether, founding records
   // included (those live here, not in a songs row anyone could hide).
@@ -65,8 +75,13 @@ export function setLiveCatalog(
   for (const a of ARTISTS) if (!away(a.id)) artistById.set(String(a.id), a);
   for (const a of publishedArtists) if (!artistById.has(String(a.id))) artistById.set(String(a.id), a);
 
-  const songs = Array.from(songById.values());
-  snapshot = build(songs, Array.from(artistById.values()), songs.length === SONGS.length ? CATALOGS : buildCatalogs(songs));
+  const allSongs = Array.from(songById.values());
+  // A page-only artist's music stays reachable from their own page and song pages, and
+  // is listed nowhere else.
+  const songs = pageOnlyArtistIds.size
+    ? allSongs.filter((s) => !(s.artistId != null && pageOnlyArtistIds.has(String(s.artistId).toLowerCase())))
+    : allSongs;
+  snapshot = build(songs, Array.from(artistById.values()), songs.length === SONGS.length ? CATALOGS : buildCatalogs(songs), allSongs);
   listeners.forEach((listener) => listener());
 }
 

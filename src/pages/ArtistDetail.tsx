@@ -95,7 +95,7 @@ export default function ArtistDetail({ artistIdOverride }: { artistIdOverride?: 
   const catalog = useLiveCatalog();
   const catalogArtist = id ? catalog.artistById.get(id) : undefined;
   // Their own records plus any collaboration they are on ("A & B" sits with both).
-  const artistSongs = catalog.songs.filter(s => songInArtistCatalog(s, id));
+  const artistSongs = catalog.allSongs.filter(s => songInArtistCatalog(s, id));
   const isFollowingArtist = id ? isArtistLiked(id) : false;
 
   // An artist on a break gets a quiet page, not their audience profile.

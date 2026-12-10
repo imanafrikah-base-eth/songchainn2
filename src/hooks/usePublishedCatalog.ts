@@ -157,6 +157,19 @@ export function usePublishedCatalog() {
   });
   const paused = useMemo<ReadonlySet<string>>(() => new Set(pausedQuery.data ?? []), [pausedQuery.data]);
 
+  // Page-only artists (page_only_artists): their music is on their own page and song
+  // pages only. IMan, 11 Dec 2026, starting with Geezy2126.
+  const pageOnlyQuery = useQuery({
+    queryKey: ['page-only-artists'],
+    queryFn: async (): Promise<string[]> => {
+      const { data, error } = await supabase.from('page_only_artists' as never).select('artist_id');
+      if (error) throw error;
+      return ((data ?? []) as unknown as Array<{ artist_id: string }>).map((r) => String(r.artist_id).toLowerCase());
+    },
+    staleTime: 60_000,
+  });
+  const pageOnly = useMemo<ReadonlySet<string>>(() => new Set(pageOnlyQuery.data ?? []), [pageOnlyQuery.data]);
+
   const rows = useMemo(() => {
     const all = query.data ?? EMPTY_ROWS;
     if (!paused.size) return all;
@@ -233,11 +246,19 @@ export function usePublishedCatalog() {
   // Hand the result to the shared live catalogue, for everything that reads
   // the catalogue without this hook (the player, Mo$ha, lookups by id).
   useEffect(() => {
-    if (query.data) setLiveCatalog(query.data, releaseRows ?? null, songs, artists, paused);
-  }, [query.data, releaseRows, songs, artists, paused]);
+    if (query.data) setLiveCatalog(query.data, releaseRows ?? null, songs, artists, paused, pageOnly);
+  }, [query.data, releaseRows, songs, artists, paused, pageOnly]);
+
+  const listedSongs = useMemo<Song[]>(
+    () => (pageOnly.size ? songs.filter((s) => !pageOnly.has(String(s.artistId).toLowerCase())) : songs),
+    [songs, pageOnly],
+  );
 
   return {
-    songs,
+    /** Songs that may be listed anywhere. Page-only artists are left out. */
+    songs: listedSongs,
+    /** Every published song, for an artist's own page and song pages. */
+    allSongs: songs,
     artists,
     isLoading: query.isLoading,
   };

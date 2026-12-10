@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/context/AuthContext';
 import { usePlayerActions, usePlayerState } from '@/context/PlayerContext';
 import { useLiveCatalog } from '@/hooks/useLiveCatalog';
+import { RoomSkipButton } from '@/components/RoomSkipButton';
 import { findArtist, liveArtists } from '@/lib/liveCatalog';
 import { useAudienceInteractions } from '@/hooks/useAudienceInteractions';
 import { useEngagement } from '@/context/EngagementContext';
@@ -1866,6 +1867,7 @@ export default function Room() {
                 <div className="flex-shrink-0 tabular-nums text-zinc-400">
                   Next in {formatCountdownSeconds(segmentProgress.remaining)}
                 </div>
+                <RoomSkipButton />
                 <div className="ml-auto flex shrink-0 items-center gap-1">
                   <button
                     type="button"

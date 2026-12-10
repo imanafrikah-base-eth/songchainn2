@@ -130,7 +130,7 @@ export default function SongDetail({ songIdOverride }: { songIdOverride?: string
   // Get more songs from same artist
   const moreSongs = useMemo(() => {
     if (!song) return [];
-    return catalog.songs.filter(s => s.artistId === song.artistId && s.id !== song.id).slice(0, 4);
+    return catalog.allSongs.filter(s => s.artistId === song.artistId && s.id !== song.id).slice(0, 4);
   }, [catalog, song]);
 
   if (!song || !artist) {

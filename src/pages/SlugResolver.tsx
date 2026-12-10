@@ -22,7 +22,8 @@ export default function SlugResolver() {
 
   // Loading the catalog also teaches the name map every artist who joined
   // through the app, so look the name up after this call, not before.
-  const { songs, isLoading } = usePublishedCatalog();
+  // allSongs: a page-only artist's song pages still resolve.
+  const { allSongs: songs, isLoading } = usePublishedCatalog();
   const artistId = artistIdForSlug(slug);
   // An artist who changed their name keeps their old address as a way in.
   const renamedTo = renamedArtistSlug(slug);
