@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
+import { prefersLessMotion } from '@/lib/liteMode';
 
 /**
  * The way back up, and a quiet sense of how far down you are.
@@ -103,7 +104,7 @@ export function BackToTop() {
   }, []);
 
   const toTop = useCallback(() => {
-    const gentle = !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const gentle = !prefersLessMotion();
     window.scrollTo({ top: 0, behavior: gentle ? 'smooth' : 'auto' });
   }, []);
 

@@ -1,6 +1,6 @@
 import { artistPath } from '@/lib/slugRoutes';
 import { memo, useState, type ImgHTMLAttributes } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { ArtistName } from '@/components/ArtistName';
 import { Link } from 'react-router-dom';
 import { Play } from 'lucide-react';
@@ -9,6 +9,7 @@ import { thumb } from '@/lib/img';
 import { ScrollRail } from '@/components/ScrollRail';
 import { useArtworkColor } from '@/hooks/useArtworkColor';
 import { cn } from '@/lib/utils';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
 /**
  * The first thing on Home, and on the landing page for a visitor.
@@ -92,7 +93,7 @@ export const HomeHero = memo(function HomeHero({ feature, onPlay, faces = [], li
   const art = feature.coverImage;
   const href = feature.href ?? `/catalog/${feature.id}`;
   const { color } = useArtworkColor(art);
-  const calm = useReducedMotion();
+  const calm = usePrefersReducedMotion();
 
   const rise = (delay: number) =>
     calm

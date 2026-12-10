@@ -10,6 +10,7 @@ import { IMAN_AFRIKAH_WORLD } from '@/worlds/registry';
 import { Button } from '@/components/ui/button';
 import { isNativeApp } from '@/lib/native';
 import { thumb } from '@/lib/img';
+import { prefersLessMotion } from '@/lib/liteMode';
 
 /**
  * The doors, on a page that is not the world.
@@ -85,7 +86,7 @@ function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    prefersLessMotion()
   );
 }
 

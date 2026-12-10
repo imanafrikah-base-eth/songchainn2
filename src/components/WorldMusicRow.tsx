@@ -8,6 +8,7 @@ import { WorldTrackLock } from '@/components/worlds/WorldTrackLock';
 import { Hint } from '@/components/Hint';
 import { usePlayerActions } from '@/context/PlayerContext';
 import type { Song } from '@/data/musicData';
+import { prefersLessMotion } from '@/lib/liteMode';
 
 /**
  * What artists have dropped inside their worlds, shown as the thing itself
@@ -38,7 +39,7 @@ function useAutoRail(count: number) {
   useEffect(() => {
     const rail = ref.current;
     if (!rail || count < 2) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (prefersLessMotion()) return;
 
     let handBack = 0;
     const theirs = () => { handBack = Date.now() + 20_000; };
@@ -271,7 +272,9 @@ function PreviewFilm({
   // A project with more than one preview shows them in turn, so a two part
   // release is not represented by half of itself.
   const [reel, setReel] = useState(0);
-  const videoUrl = videoUrls.length > 0 ? videoUrls[reel % videoUrls.length] : null;
+  // Light mode keeps the artwork still; the clip plays once the world is opened.
+  const [still] = useState(prefersLessMotion);
+  const videoUrl = !still && videoUrls.length > 0 ? videoUrls[reel % videoUrls.length] : null;
 
   useEffect(() => {
     const el = ref.current;

@@ -18,6 +18,8 @@ import { installLoadErrorRecovery } from "./lib/chunkRecovery";
 import { installMediaProtection, restoreReturnPath } from "./lib/deviceGuards";
 import { restoreStudioAfterPicker } from "./lib/studioDraft";
 import { whenAppIdle } from "./lib/appBusy";
+import { initLiteMode } from "./lib/liteMode";
+
 import { installAppWideBattleAudioUnlock } from "./battlezone/lib/audioUnlock";
 
 // FIRST, ahead of every other line in this file.
@@ -27,6 +29,10 @@ import { installAppWideBattleAudioUnlock } from "./battlezone/lib/audioUnlock";
 // browser) that took the whole app down to the error boundary before a single
 // pixel rendered. Anything below this line may touch storage freely.
 installStorageShim();
+
+// Light mode (src/lib/liteMode.ts) before the first paint, so a weak device never
+// renders the heavy version first. After the shim: it reads the saved choice.
+initLiteMode();
 
 // Before anything renders, so no image can ever paint the browser's
 // broken-image glyph. See src/lib/imageFallback.ts.

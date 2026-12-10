@@ -1031,3 +1031,25 @@ body[data-scrolling='true'] .agent-tab {
   background: linear-gradient(135deg, #0747B8 0%, #0B6BF0 48%, #2FA8FF 100%);
   color: #fff;
 }
+
+/* ===========================================================================
+   Light mode (src/lib/liteMode.ts). On for weak devices automatically, or by
+   choice in Settings. Same pages, pictures and colours: only what keeps the
+   processor busy stops. Looping animations end, transitions become instant,
+   and frosted-glass blur (re-painted on every scroll frame) becomes a solid
+   tint of the same colour.
+   =========================================================================== */
+html.lite *, html.lite ::before, html.lite ::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+html.lite *, html.lite ::before, html.lite ::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.lite .now-playing-bar.is-playing { animation: none; height: 60%; }
+html.lite .hero-live-ring { animation: none; background: hsl(var(--primary)); }
+html.lite .live-surface { animation: none; }
+html.lite .live-surface::before { animation: none; opacity: 0.55; }

@@ -1,3 +1,4 @@
+import { prefersLessMotion } from '@/lib/liteMode';
 /**
  * Size-appropriate images and polite video, for listeners on mobile data.
  *
@@ -120,7 +121,7 @@ type Connection = { saveData?: boolean; effectiveType?: string };
 export function decorativeVideoAllowed(): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    if (prefersLessMotion()) return false;
   } catch {
     return false;
   }

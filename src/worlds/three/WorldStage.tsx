@@ -8,6 +8,7 @@ import { Html, OrbitControls } from '@react-three/drei';
 import { Controllers, VRButton, XR } from '@react-three/xr';
 import * as THREE from 'three';
 import { proxied } from './imageProxy';
+import { isLite } from '@/lib/liteMode';
 
 /**
  * A street, standing up in three dimensions.
@@ -152,7 +153,7 @@ function panelBudget(): number {
   const narrow = window.innerWidth < 700;
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
     ?.saveData;
-  if (saveData) return 3;
+  if (saveData || isLite()) return 3;
   return narrow ? 5 : 10;
 }
 
@@ -229,7 +230,7 @@ export default function WorldStage({ panels, accentHex, title, onExit }: WorldSt
         camera={{ position: [0, 1.6, 0.1], fov: 70 }}
         // Capped: a retina phone rendering at 3x for a room of flat planes is
         // heat and battery for nothing.
-        dpr={[1, 1.75]}
+        dpr={isLite() ? 1 : [1, 1.75]}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
         <XR>

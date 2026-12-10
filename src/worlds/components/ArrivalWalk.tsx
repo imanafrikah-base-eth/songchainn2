@@ -14,7 +14,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { fitStyle, type ArtFit } from '@/lib/artFit';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
 function alreadyArrived(worldSlug: string): boolean {
   try {
@@ -55,7 +56,7 @@ export function ArrivalWalk({
   /** How the artist framed the doors: focus and zoom. */
   fit?: ArtFit;
 }) {
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = usePrefersReducedMotion();
   const [playing, setPlaying] = useState(
     () => !reduceMotion && !alreadyArrived(worldSlug),
   );

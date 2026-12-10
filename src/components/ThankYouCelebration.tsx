@@ -4,6 +4,7 @@ import { Sparkles } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
+import { prefersLessMotion } from '@/lib/liteMode';
 
 interface ThankYou {
   id: string;
@@ -53,7 +54,7 @@ export function ThankYouCelebration() {
 
   useEffect(() => {
     if (!note) return;
-    if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (typeof window === 'undefined' || prefersLessMotion()) return;
     const colors = ['#22d3ee', '#a855f7', '#facc15'];
     confetti({ particleCount: 140, spread: 80, origin: { y: 0.6 }, colors });
     const left = window.setTimeout(() => confetti({ particleCount: 90, angle: 60, spread: 60, origin: { x: 0, y: 0.7 }, colors }), 350);

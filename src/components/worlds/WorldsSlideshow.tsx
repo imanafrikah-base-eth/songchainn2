@@ -7,6 +7,7 @@ import { WORLDS, formatWorldNumber } from '@/worlds/registry';
 import type { WorldConfig } from '@/worlds/types';
 import { usePublishedWorlds, worldPath } from '@/hooks/usePublishedWorlds';
 import { WorldDoorway } from './WorldDoorway';
+import { prefersLessMotion } from '@/lib/liteMode';
 
 /** How long a built world's advert plays before the next world slides in. */
 const SLIDE_MS = 7000;
@@ -69,7 +70,7 @@ export function WorldsSlideshow({
   const count = worlds.length;
 
   const reducedMotion = (() => {
-    try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+    try { return prefersLessMotion(); } catch { return false; }
   })();
   const running = count > 1 && inView && !hovered && pausedUntil === 0 && pageVisible && !reducedMotion;
 

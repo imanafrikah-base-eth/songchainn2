@@ -27,6 +27,7 @@ import { proxied } from '../three/imageProxy';
 import type { WorldConfig } from '../types';
 import { skylineFor, type CityStanding } from '../skyline';
 import type { CityTheme } from '../useCityTheme';
+import { isLite } from '@/lib/liteMode';
 
 /** Distance from the visitor to the ring of cities. */
 const RING_RADIUS = 17;
@@ -399,7 +400,7 @@ function CityCanvas({
     <Canvas
       shadows
       camera={{ position: [0, 1.7, 6], fov: 68, near: 0.1, far: 200 }}
-      dpr={[1, 1.6]}
+      dpr={isLite() ? 1 : [1, 1.6]}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
       {/* The sky still wears whatever record is playing, inside the headset too.

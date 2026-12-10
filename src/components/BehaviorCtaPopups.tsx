@@ -2,7 +2,7 @@ import { artistPath, songPath } from '@/lib/slugRoutes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInterruption } from '@/hooks/useInterruption';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Sparkles, UserPlus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Song } from '@/data/musicData';
@@ -11,6 +11,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/context/AuthContext';
 import { useAudienceInteractions } from '@/hooks/useAudienceInteractions';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
 type CtaKind = 'follow-artist' | 'similar-song';
 
@@ -111,7 +112,7 @@ function ensureBehaviorCtaChannel(userId: string) {
 export function BehaviorCtaPopups() {
   const location = useLocation();
   const navigate = useNavigate();
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const { user } = useAuth();
   const { isArtistLiked, toggleLikeArtist } = useAudienceInteractions();
 

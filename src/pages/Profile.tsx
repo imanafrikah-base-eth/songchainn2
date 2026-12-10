@@ -31,6 +31,7 @@ import { ProfileConnections } from '@/components/ProfileConnections';
 import { safeHref, type SocialLink } from '@/components/ArtistLinks';
 import { Plus as PlusIcon, Trash2 as TrashIcon } from 'lucide-react';
 import { NotificationSettings } from '@/components/NotificationSettings';
+import { LiteModeSetting } from '@/components/LiteModeSetting';
 import { ChangePassword } from '@/components/ChangePassword';
 import { ChangeEmail } from '@/components/ChangeEmail';
 import { LikedActivity } from '@/components/LikedActivity';
@@ -1552,6 +1553,9 @@ export default function Profile() {
               Settings
             </h2>
             <NotificationSettings />
+            <div className="mt-3">
+              <LiteModeSetting />
+            </div>
           </div>
           {/* A listening account and an artist account are the same account. This
               is where a person who makes music says so, and where an artist gets

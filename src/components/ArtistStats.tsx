@@ -3,6 +3,7 @@ import { Heart, Music, PlayCircle, Users } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { useOverlayFlag } from '@/lib/overlayFlag';
+import { prefersLessMotion } from '@/lib/liteMode';
 
 /**
  * The numbers under an artist's name, with some life in them.
@@ -42,7 +43,7 @@ function useCountUp(target: number, run: boolean): number {
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!run) return;
-    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const reduce = typeof window !== 'undefined' && prefersLessMotion();
     if (reduce || target <= 0) {
       setN(target);
       return;

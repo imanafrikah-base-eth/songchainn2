@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
 /**
  * What a pulse looks like when you send one.
@@ -20,7 +21,7 @@ interface Beat {
 const BEAT_GAP_S = 0.28;
 
 export const PulseRipple = memo(function PulseRipple() {
-  const calm = useReducedMotion();
+  const calm = usePrefersReducedMotion();
   const [beats, setBeats] = useState<Beat[]>([]);
   const lastTap = useRef<{ x: number; y: number } | null>(null);
   const nextId = useRef(0);
