@@ -4,7 +4,7 @@
 // getWorldByArtistId.
 
 import type { WorldConfig } from './types';
-import { getArtistCoin, zoraCoinUrl } from '@/lib/artistCoins';
+import { coinTradeUrl, getArtistCoin } from '@/lib/artistCoins';
 import { CLASSIC_NINE_ROOMS, THE_PARLOUR } from './rooms';
 import { CLASSIC_FIVE_CITIES } from './cities';
 
@@ -44,13 +44,15 @@ export const IMAN_AFRIKAH_WORLD: WorldConfig = {
   artistName: 'IMan Afrikah',
   tokenSymbol: '$IMAN',
   chain: 'base',
+  // 11 Dec 2026: the key is now $IMAN on Clanker (src/lib/artistCoins.ts); his Zora
+  // coin is no longer used. Earlier rule, kept for the reasoning:
   // THE KEY IS HIS ZORA CREATOR COIN, and nothing else. Founder's rule, 3 Sep
   // 2026: every artist's world is keyed on the creator coin they gave us, the
   // one recorded in src/lib/artistCoins.ts, and the world-gate edge function
   // checks that exact contract. The link a visitor is sent to must therefore
   // buy that same coin. (An earlier link here pointed at a different $IMAN
   // contract on Uniswap; anyone who bought it held a key that fit no door.)
-  swapUrl: zoraCoinUrl(getArtistCoin('3')!.coinAddress),
+  swapUrl: coinTradeUrl(getArtistCoin('3')!.coinAddress),
   farcasterUrl: 'https://farcaster.xyz/imanafrikah',
   positioning: '$IMAN is not a fan token. It is the key to my world.',
   story: [

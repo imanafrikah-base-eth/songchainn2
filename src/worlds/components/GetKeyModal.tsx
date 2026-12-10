@@ -25,6 +25,7 @@ import { supabase, isSupabaseConfigured } from '@/integrations/supabase/client';
 import { getConnectedAccounts } from '@/lib/baseWallet';
 import { requestWalletConnection } from '@/lib/walletGate';
 import { getBuyQuote, getCoinTokenBalance } from '@/lib/zoraTrading';
+import { isClankerCoin, uniswapCoinUrl } from '@/lib/artistCoins';
 import { buyAsset } from '@/lib/safeBuy';
 import { reportPayment } from '@/lib/paymentReceipt';
 import { getEthUsdPrice } from '@/lib/ethPrice';
@@ -52,7 +53,48 @@ function fmtCoins(wei: bigint): string {
   return n >= 1000 ? Math.round(n).toLocaleString() : n.toFixed(2);
 }
 
-export function GetKeyModal({
+export function GetKeyModal(props: GetKeyModalProps) {
+  // A SONGCHAINN coin (Clanker V5) is not on Zora's rails, so it is got on Uniswap.
+  return isClankerCoin(props.coinAddress) ? <ClankerKeyModal {...props} /> : <ZoraKeyModal {...props} />;
+}
+
+function ClankerKeyModal({ open, onOpenChange, coinAddress, symbol, artistName, thresholds }: GetKeyModalProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><KeyRound className="h-4 w-4 text-amber-400" /> Get {symbol}</DialogTitle>
+          <DialogDescription>
+            {artistName}'s own coin on Base. Hold it and the doors open. It goes to your wallet and stays there.
+          </DialogDescription>
+        </DialogHeader>
+        {thresholds ? (
+          <p className="text-sm text-muted-foreground">
+            {thresholds.FAN.toLocaleString()} {symbol} opens the fan rooms, {thresholds.INSIDER.toLocaleString()} the insider rooms.
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button asChild>
+            <a href={uniswapCoinUrl(coinAddress)} target="_blank" rel="noopener noreferrer">
+              Get {symbol} on Uniswap <ExternalLink className="ml-1 h-3.5 w-3.5" />
+            </a>
+          </Button>
+          <a
+            href={`https://basescan.org/token/${coinAddress}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-10 items-center gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+          >
+            The coin on Basescan <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+        <p className="text-xs text-muted-foreground">A key is access, not an investment, and its price can fall to nothing.</p>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ZoraKeyModal({
   open, onOpenChange, coinAddress, symbol, artistName, thresholds, worldSlug, onBought,
 }: GetKeyModalProps) {
   const navigate = useNavigate();

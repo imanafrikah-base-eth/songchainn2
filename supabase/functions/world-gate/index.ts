@@ -112,7 +112,9 @@ const WORLD_TOKENS: Record<string, WorldTokenConfig> = {
     insiderEnv: "WORLD_INSIDER_THRESHOLD",
     defaultFan: 500_000,
     defaultInsider: 5_000_000,
-    defaultTokenAddress: "0x46bd92b482e506ecacffd4e485f3b50a4828deb7",
+    // $IMAN on Clanker V5 (11 Dec 2026), owned by IMan's own wallet, 1B supply like
+    // the Zora coin it replaces (0x46bd92b4...deb7, no longer used by SONGCHAINN).
+    defaultTokenAddress: "0x28a4032272ff87117c272d7c92caac1faf78cccc",
   },
 };
 

@@ -44,7 +44,8 @@ export function useArtistCoin(artistId: string | undefined, override?: ArtistCoi
 
   return useQuery<ArtistCoinStats | null>({
     queryKey: ['artist-coin', meta?.coinAddress ?? null],
-    enabled: Boolean(meta),
+    // A Clanker coin is not on Zora, so Zora has nothing to say about it.
+    enabled: Boolean(meta) && meta?.source !== 'clanker',
     // Market data, so it should feel live without being wasteful.
     staleTime: 60_000,
     refetchInterval: 120_000,

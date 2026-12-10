@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Coins, TrendingUp, TrendingDown, Users, ExternalLink, Loader2 } from 'lucide-react';
 import { useArtistCoin } from '@/hooks/useArtistCoin';
 import { useArtistCoinMeta } from '@/hooks/useArtistCoinMeta';
+import { uniswapCoinUrl } from '@/lib/artistCoins';
 
 /**
  * An artist's coin, on their own page, behind a button.
@@ -38,6 +39,46 @@ export function ArtistCoinPanel({ artistId }: { artistId: string | undefined }) 
         <Coins className="h-4 w-4 shrink-0" aria-hidden="true" />
         View this artist's coin
       </button>
+    );
+  }
+
+  // A SONGCHAINN coin (Clanker V5) has no Zora market to read: say what it is and
+  // where it trades, nothing more.
+  if (meta.source === 'clanker') {
+    return (
+      <div className="rounded-xl border border-border bg-card/60 p-4">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2 text-sm font-semibold">
+            <Coins className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {meta.symbol ? '$' + meta.symbol : 'Artist coin'}
+          </span>
+          <button onClick={() => setOpen(false)} className="text-xs text-muted-foreground hover:text-foreground">
+            Hide
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {meta.name}'s own coin on Base, launched with SONGCHAINN. The artist's wallet owns it and earns from every
+          trade. Holding it backs the artist and opens their world.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <a
+            href={uniswapCoinUrl(meta.coinAddress)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+          >
+            Get it on Uniswap <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+          <a
+            href={`https://basescan.org/token/${meta.coinAddress}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            On Basescan <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+        </div>
+      </div>
     );
   }
 

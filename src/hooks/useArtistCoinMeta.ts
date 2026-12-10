@@ -49,6 +49,8 @@ export function useArtistCoinRegistry() {
           // his coin does not pay.
           payoutAddress: r.payout_address ?? fallback?.payoutAddress ?? '',
           marketCapUsdAt20260901: fallback?.marketCapUsdAt20260901 ?? 0,
+          source: fallback && fallback.coinAddress.toLowerCase() === r.coin_address.toLowerCase() ? fallback.source : undefined,
+          symbol: fallback && fallback.coinAddress.toLowerCase() === r.coin_address.toLowerCase() ? fallback.symbol : undefined,
         });
       }
       return out;

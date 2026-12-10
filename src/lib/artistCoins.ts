@@ -38,6 +38,13 @@ export interface ArtistCoin {
   payoutAddress: string;
   /** Market cap in USD when last read. Indicative only, it moves. */
   marketCapUsdAt20260901: number;
+  /**
+   * Where the coin lives. Absent means a Zora creator coin. "clanker" is a
+   * SONGCHAINN launch on Clanker V5 (IMan, 11 Dec 2026: Zora coins are left behind).
+   */
+  source?: 'zora' | 'clanker';
+  /** The ticker, for coins that are not read from Zora. */
+  symbol?: string;
 }
 
 export const ARTIST_COINS: ArtistCoin[] = [
@@ -45,10 +52,14 @@ export const ARTIST_COINS: ArtistCoin[] = [
     artistId: '3',
     name: 'IMan Afrikah',
     zoraHandle: 'imanafrikah',
-    coinAddress: '0x46bd92b482e506ecacffd4e485f3b50a4828deb7',
-    wallet: '0xeec7a1c2e0452a099cbb423b24c713b414df6355',
-    payoutAddress: '0x5b4613a4deeadc0a8cc8540e35c0c65e52645433',
-    marketCapUsdAt20260901: 4874,
+    // $IMAN on Clanker V5, launched 11 Dec 2026 from Admin > Tokens, owned by his own
+    // wallet. It replaces his Zora coin (0x46bd92b4...deb7), which SONGCHAINN no longer uses.
+    coinAddress: '0x28a4032272ff87117c272d7c92caac1faf78cccc',
+    wallet: '0xf73485a61856ab07ad57152151db3ab99df9a8ea',
+    payoutAddress: '0xf73485a61856ab07ad57152151db3ab99df9a8ea',
+    marketCapUsdAt20260901: 0,
+    source: 'clanker',
+    symbol: 'IMAN',
   },
   {
     artistId: '4',
@@ -166,10 +177,27 @@ export function zoraCoinUrl(coinAddress: string): string {
   return `https://zora.co/coin/base:${coinAddress.toLowerCase()}`;
 }
 
+/** Where a SONGCHAINN (Clanker V5) coin is traded: Uniswap on Base. */
+export function uniswapCoinUrl(coinAddress: string): string {
+  return `https://app.uniswap.org/swap?chain=base&outputCurrency=${coinAddress.toLowerCase()}`;
+}
+
+/** True for a coin SONGCHAINN launched on Clanker rather than a Zora creator coin. */
+export function isClankerCoin(coinAddress: string | null | undefined): boolean {
+  if (!coinAddress) return false;
+  const a = coinAddress.toLowerCase();
+  return ARTIST_COINS.some((c) => c.source === 'clanker' && c.coinAddress.toLowerCase() === a);
+}
+
+/** The right place to get a coin, whichever kind it is. */
+export function coinTradeUrl(coinAddress: string): string {
+  return isClankerCoin(coinAddress) ? uniswapCoinUrl(coinAddress) : zoraCoinUrl(coinAddress);
+}
+
 /** The buy link for an artist's world key, or null when they have no coin yet. */
 export function worldKeyUrlFor(artistId: string): string | null {
   const coin = BY_ARTIST_ID.get(artistId);
-  return coin ? zoraCoinUrl(coin.coinAddress) : null;
+  return coin ? coinTradeUrl(coin.coinAddress) : null;
 }
 
 /** Find the artist behind a coin address, for attributing a trade or a holding. */
