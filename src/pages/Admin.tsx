@@ -20,7 +20,7 @@ import { useSetZaoMusicArtist, useZaoMusicArtists } from '@/hooks/useZaoMusic';
 const logo = '/songchainn-logo.webp';
 
 export default function Admin() {
-  const { isAdmin, isLoading } = useAuth();
+  const { isAdmin, isLoading, user, rolesReady } = useAuth();
   const { data: popularityData } = useSongPopularity();
   const [activeTab, setActiveTab] = useState<'artists' | 'songs' | 'applications' | 'claims' | 'payouts' | 'requests' | 'coins' | 'tokens'>('artists');
   const { songs: allSongs, artists } = useLiveCatalog();
@@ -53,7 +53,9 @@ export default function Admin() {
     });
   }, [allSongs, popularityData]);
 
-  if (isLoading) return null;
+  // Wait for the role read: on a fresh load the session arrives before the role does, and
+  // redirecting on that gap sent a signed-in admin straight back to Home.
+  if (isLoading || (user && !rolesReady)) return null;
 
   if (!isAdmin) {
     return <Navigate to="/" replace />;
