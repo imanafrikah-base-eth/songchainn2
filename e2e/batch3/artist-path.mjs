@@ -49,6 +49,12 @@ try {
     if (name === 'user_wallets') return reply([{ id: 'w1', address: WALLET, provider: 'metamask', label: null, is_active: true, created_at: '2026-12-01T00:00:00Z', last_used_at: null }]);
     if (name === 'artist_wallets') return reply(state.payout ? [state.payout] : []);
     if (name === 'chain_tokens') { if (req.method() !== 'GET') state.wroteTokens = true; return reply([]); }
+    if (name === 'artist_coins') return reply([]);
+    if (name === 'rpc/request_my_artist_coin') {
+      state.coinAsked = true;
+      state.payout = { ...state.payout, coin_requested_at: new Date().toISOString() };
+      return reply(['asked']);
+    }
     if (name === 'chain_token_settings') return reply([{ buyer_wallet: '0x2222222222222222222222222222222222222222' }]);
     if (name === 'song_coins') return reply([]);
     if (name === 'rpc/artist_verification_standing') return reply([{ artist_id: ME, is_verified: false, songs_live: 1, needed: 10, request_status: null, requested_at: null }]);
@@ -84,6 +90,12 @@ try {
   check('the request is recorded', state.patched?.distribution === 'onchain');
   check('the road says it is with the founder', /Your request is with the founder/.test(await path.innerText()));
   check('the way into WaveWarz Africa is there', (await path.getByRole('link', { name: /Enter WaveWarz Africa/ }).getAttribute('href')) === '/wavewarz-africa');
+  await path.getByRole('button', { name: 'Ask for my artist coin' }).click();
+  check('it warns there is only ever one artist coin', /One artist has one artist coin, for good/.test(await path.innerText()) && !state.coinAsked);
+  await path.screenshot({ path: join(OUT, 'coin-warning.png') });
+  await path.getByRole('button', { name: 'I understand, ask for it' }).click();
+  await path.getByText('Take the request back').waitFor({ timeout: 15_000 });
+  check('asking for the coin is recorded', state.coinAsked === true);
   check('no em dash on the road', !(await path.innerText()).includes('—'));
   await path.screenshot({ path: join(OUT, 'road-desktop.png') });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -100,6 +112,7 @@ try {
   check('the old coin queue is gone', (await page.getByRole('button', { name: 'Coin queue' }).count()) === 0);
   const row = (t) => page.locator('li', { hasText: t });
   check('a request without a payout wallet cannot be reviewed', await row('No Payee').getByRole('button', { name: 'Review' }).isDisabled());
+  check('the coin request is with the founder', await page.getByText('Asked for their artist coin (1)').isVisible());
   await row('QA First Song').getByRole('button', { name: 'Review' }).click();
   const form = page.locator('#token-launch');
   const values = await form.locator('input').evaluateAll((els) => els.map((e) => e.value));

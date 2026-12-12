@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { AdultOnly } from '@/components/AdultOnly';
 import { useVerificationStanding } from '@/components/studio/VerificationCard';
 import { shortAddress, useMyWallets } from '@/hooks/useMyWallets';
-import { usePayoutWallet } from '@/hooks/usePayoutWallet';
+import { ONE_COIN, useArtistCoin, usePayoutWallet } from '@/hooks/usePayoutWallet';
 
 /**
  * From a first song to the Main Stage, in one list: what is done, what is next, and the one
@@ -89,8 +89,61 @@ function PayoutStep({ hasSong }: { hasSong: boolean }) {
   );
 }
 
+/** The one artist coin. Asked for twice on purpose: it cannot be undone once it is launched. */
+function CoinStep({ paid }: { paid: boolean }) {
+  const { coin, request } = useArtistCoin();
+  const [sure, setSure] = useState(false);
+  if (!coin) return <p>Checking your coin.</p>;
+
+  const ask = async (cancel: boolean) => {
+    try {
+      await request.mutateAsync(cancel);
+      setSure(false);
+      toast(cancel ? 'Request taken back' : 'Your request is in', { description: cancel ? undefined : 'The founder reviews and launches it. You get a message when it is live.' });
+    } catch (e) {
+      toast.error((e as Error)?.message || 'That did not save. Try again.');
+    }
+  };
+
+  if (coin.state === 'live') {
+    return <p>You have yours{coin.symbol ? `, $${coin.symbol}` : ''}{coin.address ? <>, at <span className="font-mono text-foreground">{shortAddress(coin.address)}</span></> : ''}. One artist has one artist coin.</p>;
+  }
+  if (coin.state === 'asked') {
+    return (
+      <>
+        <p>Your request is with the founder. You get a message when it is live.</p>
+        <button type="button" disabled={request.isPending} onClick={() => void ask(true)} className="mt-1 inline-flex min-h-10 items-center text-xs font-semibold text-primary">Take the request back</button>
+      </>
+    );
+  }
+  if (!paid) return <p>Opens when your payout wallet is set. The coin pays that wallet.</p>;
+  if (!sure) {
+    return (
+      <>
+        <p>A token for you as an artist, not for one song. You can only ever have one.</p>
+        <Button size="sm" variant="outline" className="mt-2 h-10 rounded-full px-4" onClick={() => setSure(true)}>Ask for my artist coin</Button>
+      </>
+    );
+  }
+  return (
+    <AdultOnly reason="launch">
+      <p className="rounded-lg border border-border bg-background px-3 py-2 text-foreground">
+        {ONE_COIN} If you already launched one somewhere else, do not ask for another: message the founder. Nobody can promise what it will be worth.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button size="sm" className="h-10 rounded-full px-4" disabled={request.isPending} onClick={() => void ask(false)}>
+          {request.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+          I understand, ask for it
+        </Button>
+        <Button size="sm" variant="outline" className="h-10 rounded-full px-4" onClick={() => setSure(false)}>Not now</Button>
+      </div>
+    </AdultOnly>
+  );
+}
+
 export function ArtistPath({ songsLive, token }: { songsLive: number; token: TokenState }) {
   const { address } = usePayoutWallet();
+  const { coin } = useArtistCoin();
   const { data: standing } = useVerificationStanding();
   const verified = !!standing?.is_verified;
   // The founding artists' songs came in before the Studio, so a set wallet also means music is out.
@@ -124,6 +177,9 @@ export function ArtistPath({ songsLive, token }: { songsLive: number; token: Tok
                 ? 'Your request is with the founder. You get a message when it is live.'
                 : 'Your request is in. It needs your payout wallet before it can launch.'
               : 'Tap "Take it onchain" on any live song below. You do not need a token to battle.'}
+        </Step>
+        <Step n={5} done={coin?.state === 'live'} title="Your artist coin (optional)">
+          <CoinStep paid={!!address} />
         </Step>
       </ol>
       <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">

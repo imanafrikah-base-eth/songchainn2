@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { formatEther, type Address } from 'viem';
 import { AlertTriangle, Check, ExternalLink, Loader2, Sparkles, Wallet as WalletIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -8,6 +9,9 @@ import { useMyWallets, WALLET_NAMES, shortAddress } from '@/hooks/useMyWallets';
 import { requestWalletConnection } from '@/lib/walletGate';
 import { buyAsset, checkBeforeBuying, type BuyCheck } from '@/lib/safeBuy';
 import { reportPayment } from '@/lib/paymentReceipt';
+import { getBuyQuote } from '@/lib/zoraTrading';
+import { getEthUsdPrice } from '@/lib/ethPrice';
+import { AdultOnly } from '@/components/AdultOnly';
 
 /**
  * Buying anything, in one sheet.
@@ -51,6 +55,21 @@ export function BuySheet({ open, onOpenChange, coinAddress, what, note, amounts 
   const [done, setDone] = useState<string | undefined>();
 
   const address = active?.address ?? null;
+  const [quote, setQuote] = useState<bigint | null>(null);
+  const [ethUsd, setEthUsd] = useState<number | null>(null);
+
+  // What the money buys, before the wallet opens.
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    setQuote(null);
+    void getEthUsdPrice().then((p) => { if (alive) setEthUsd(p); });
+    if (address) {
+      void getBuyQuote({ coinAddress: coinAddress as Address, ethAmount: amount, userAddress: address as Address })
+        .then((q) => { if (alive) setQuote(q); });
+    }
+    return () => { alive = false; };
+  }, [open, coinAddress, amount, address]);
 
   // Everything that has to be true, checked while they are still reading.
   useEffect(() => {
@@ -137,6 +156,7 @@ export function BuySheet({ open, onOpenChange, coinAddress, what, note, amounts 
             <Button className="w-full rounded-full" onClick={() => onOpenChange(false)}>Close</Button>
           </div>
         ) : (
+          <BuyGate signedIn={!!user}>
           <div className="space-y-4">
             {/* 1. What it costs. */}
             <div>
@@ -152,9 +172,15 @@ export function BuySheet({ open, onOpenChange, coinAddress, what, note, amounts 
                     }`}
                   >
                     {a} ETH
+                    {ethUsd && <span className="block text-[11px] font-normal text-muted-foreground">${(Number(a) * ethUsd).toFixed(2)}</span>}
                   </button>
                 ))}
               </div>
+              {quote != null && quote > 0n && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  You get about <span className="font-semibold text-foreground">{Math.floor(Number(formatEther(quote))).toLocaleString()}</span> tokens.
+                </p>
+              )}
             </div>
 
             {/* 2. Which wallet pays. */}
@@ -228,13 +254,19 @@ export function BuySheet({ open, onOpenChange, coinAddress, what, note, amounts 
               {busy ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Waiting for your wallet</> : `Buy for ${amount} ETH`}
             </Button>
             <p className="text-center text-[11px] text-muted-foreground">
-              Nothing moves until you approve it in your wallet.
+              Nothing moves until you approve it in your wallet. This is support, not an investment: the price can fall to nothing.
             </p>
           </div>
+          </BuyGate>
         )}
       </DialogContent>
     </Dialog>
   );
+}
+
+/** The Terms keep money to adults. Somebody signed out is asked to sign in by the sheet itself. */
+function BuyGate({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
+  return signedIn ? <AdultOnly reason="money">{children}</AdultOnly> : <>{children}</>;
 }
 
 export default BuySheet;

@@ -25,6 +25,7 @@ import { OwnershipBadge } from '@/components/OwnershipBadge';
 import { OnchainVerifiedBadge } from '@/components/OnchainVerifiedBadge';
 import { earnedPlacement } from '@/lib/placement';
 import { UnlockSongModal } from '@/components/UnlockSongModal';
+import { BackSongButton } from '@/components/song/BackSongButton';
 import { ShareSongButton } from '@/components/ShareSongButton';
 import { useOfflineAudio } from '@/hooks/useOfflineAudio';
 import { getDeferredInstallPrompt, clearDeferredInstallPrompt } from '@/components/DownloadAppBanner';
@@ -517,7 +518,10 @@ export const FullScreenPlayer = memo(function FullScreenPlayer({ isOpen, onClose
                     <OnchainVerifiedBadge coinAddress={coinAddress} size="md" />
                   </div>
                 )}
-                <div className="mt-3 flex items-center justify-center gap-2">
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  {currentSong && (
+                    <BackSongButton song={currentSong} className="min-h-10 rounded-full px-4 py-1.5 text-xs" />
+                  )}
                   <button
                     onClick={handleKeepThis}
                     disabled={isSaved || isSaving}

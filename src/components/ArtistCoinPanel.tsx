@@ -3,6 +3,9 @@ import { Coins, TrendingUp, TrendingDown, Users, ExternalLink, Loader2 } from 'l
 import { useArtistCoin } from '@/hooks/useArtistCoin';
 import { useArtistCoinMeta } from '@/hooks/useArtistCoinMeta';
 import { uniswapCoinUrl } from '@/lib/artistCoins';
+import { BuySheet } from '@/components/BuySheet';
+import { Button } from '@/components/ui/button';
+import { isNativeApp } from '@/lib/native';
 
 /**
  * An artist's coin, on their own page, behind a button.
@@ -22,6 +25,7 @@ function money(n: number | null, dp = 2): string {
 
 export function ArtistCoinPanel({ artistId }: { artistId: string | undefined }) {
   const [open, setOpen] = useState(false);
+  const [buying, setBuying] = useState(false);
   // The database first, the static file as the fallback, so an artist who adds
   // their own coin gets this panel without waiting for a deploy.
   const meta = useArtistCoinMeta(artistId);
@@ -61,13 +65,18 @@ export function ArtistCoinPanel({ artistId }: { artistId: string | undefined }) 
           trade. Holding it backs the artist and opens their world.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
+          {!isNativeApp() && (
+            <Button size="sm" className="h-10 rounded-full px-4" onClick={() => setBuying(true)}>
+              Back {meta.name}
+            </Button>
+          )}
           <a
             href={uniswapCoinUrl(meta.coinAddress)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+            className="inline-flex min-h-10 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
-            Get it on Uniswap <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            Trade on Uniswap <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
           <a
             href={`https://basescan.org/token/${meta.coinAddress}`}
@@ -78,6 +87,16 @@ export function ArtistCoinPanel({ artistId }: { artistId: string | undefined }) 
             On Basescan <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </a>
         </div>
+        {buying && (
+          <BuySheet
+            open={buying}
+            onOpenChange={setBuying}
+            coinAddress={meta.coinAddress}
+            what={`Back ${meta.name}`}
+            note={`You get $${meta.symbol ?? 'their coin'} on Base. ${meta.name} earns from every trade.`}
+            amounts={['0.0005', '0.002', '0.005']}
+          />
+        )}
       </div>
     );
   }

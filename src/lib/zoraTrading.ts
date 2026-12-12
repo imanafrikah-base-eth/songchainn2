@@ -3,6 +3,7 @@ import { base } from 'viem/chains';
 import { tradeCoin, createQuote } from '@zoralabs/coins-sdk';
 import { BASE_CHAIN_ID, getWalletProvider, switchToBaseChain } from './baseWallet';
 import { BASE_RPC_URL } from '@/lib/baseRpc';
+import { buyChainToken, chainPoolOf, quoteChainBuy } from '@/lib/chainTrade';
 
 /*
  * THE 4% WE CANNOT CURRENTLY CLAIM, and why there is no referrer below.
@@ -89,7 +90,8 @@ function describeTradeError(err: any): string {
 }
 
 /**
- * Buy a song's Zora Content Coin by spending ETH, using the connected user's own wallet.
+ * Buy a coin by spending ETH, using the connected user's own wallet. A SONGCHAINN token goes
+ * through its own pool (chainTrade.ts); every other coin through Zora.
  */
 export async function buyCoinWithEth(params: {
   coinAddress: Address;
@@ -103,6 +105,11 @@ export async function buyCoinWithEth(params: {
   const publicClient = getPublicClient();
 
   try {
+    const pool = await chainPoolOf(params.coinAddress);
+    if (pool) {
+      return await buyChainToken(pool, params.ethAmount, params.userAddress, (tx) =>
+        walletClient.sendTransaction({ ...tx, account: params.userAddress, chain: base } as never));
+    }
     const receipt = await tradeCoin({
       tradeParameters: {
         sell: { type: 'eth' },
@@ -189,6 +196,8 @@ export async function getBuyQuote(params: {
   userAddress: Address;
 }): Promise<bigint | null> {
   try {
+    const pool = await chainPoolOf(params.coinAddress);
+    if (pool) return await quoteChainBuy(pool, params.ethAmount);
     const quote = await createQuote({
       sell: { type: 'eth' },
       buy: { type: 'erc20', address: params.coinAddress },

@@ -4,6 +4,8 @@ import { liveArtists, liveSongs } from '@/lib/liveCatalog';
 import { broadcastCountDelta } from '@/hooks/usePopularity';
 import { announceFollow } from '@/lib/followSync';
 import { songPath } from '@/lib/slugRoutes';
+import { requestOnchain } from '@/lib/songDetails';
+import { ONE_COIN, readArtistCoin, requestArtistCoin } from '@/hooks/usePayoutWallet';
 
 /**
  * Things Mo$ha does for a person on one tap.
@@ -35,6 +37,8 @@ export const MOSHA_DO_OPS = [
   'manage_my_career',
   'set_career_goal',
   'stop_managing_my_career',
+  'request_song_token',
+  'request_artist_coin',
 ] as const;
 export type MoshaDoOp = (typeof MOSHA_DO_OPS)[number];
 
@@ -191,6 +195,51 @@ function artistFor(ctx: DoCtx, arg?: string, choice?: string): Artist {
   const a = choice ? ctx.artists.find((x) => x.id === choice) : matchArtists(ctx.artists, arg)[0];
   if (!a) throw new Error('I could not find that artist any more.');
   return a;
+}
+
+async function artistIdOf(uid: string): Promise<string | null> {
+  const { data, error } = await supabase.from('artist_accounts' as never).select('artist_id').eq('user_id', uid).maybeSingle();
+  if (error) throw new Error('I could not check your account. Try again in a moment.');
+  return (data as unknown as { artist_id: string } | null)?.artist_id ?? null;
+}
+
+/** Why a token cannot be asked for yet, with the way round it, or null when it can. */
+async function tokenBlocker(uid: string): Promise<string | null> {
+  const artistId = await artistIdOf(uid);
+  if (!artistId) return 'Tokens are for artists. Open your Studio and put a song out first.';
+  const { data: adult } = await supabase.rpc('is_adult' as never, { uid } as never);
+  if (adult !== true) return 'You need to be 18 to have a token. If we never asked your date of birth, open your Studio and tap your coin step to add it.';
+  const { data, error } = await supabase.from('artist_wallets' as never).select('wallet_address').eq('owner_artist_id', artistId).maybeSingle();
+  if (error) throw new Error('I could not check your payout wallet. Try again in a moment.');
+  if (!(data as unknown as { wallet_address: string | null } | null)?.wallet_address) {
+    return 'First set where you get paid: Studio, step 2, "Pay me at this wallet". The token pays that wallet. Then ask me again and I will send it.';
+  }
+  return null;
+}
+
+/** Their live songs with no token and no request yet. */
+async function songsWithoutToken(uid: string): Promise<Array<{ id: string; title: string }>> {
+  const { data, error } = await supabase
+    .from('songs')
+    .select('id, title, distribution, onchain_requested_at' as never)
+    .eq('owner_id' as never, uid)
+    .eq('status' as never, 'published')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) throw new Error('I could not read your songs. Try again in a moment.');
+  const songs = data as unknown as Array<{ id: string; title: string | null; distribution: string | null; onchain_requested_at: string | null }>;
+  const ids = songs.map((s) => s.id);
+  if (!ids.length) return [];
+  const [own, zora] = await Promise.all([
+    supabase.from('chain_tokens' as never).select('ref_id').eq('kind', 'song').neq('status', 'failed').in('ref_id', ids),
+    supabase.from('song_coins' as never).select('song_id').eq('mint_status', 'minted').in('song_id', ids),
+  ]);
+  if (own.error || zora.error) throw new Error('I could not check your tokens. Try again in a moment.');
+  const taken = new Set([
+    ...(own.data as unknown as Array<{ ref_id: string }>).map((r) => r.ref_id),
+    ...(zora.data as unknown as Array<{ song_id: string }>).map((r) => r.song_id),
+  ]);
+  return songs.filter((s) => s.title && !taken.has(s.id) && s.distribution !== 'onchain' && !s.onchain_requested_at).map((s) => ({ id: s.id, title: s.title as string }));
 }
 
 async function follows(uid: string, artistId: string): Promise<boolean> {
@@ -856,6 +905,62 @@ const OPS: Record<MoshaDoOp, DoOp> = {
     },
     working: 'Stepping back',
     refresh: [['mosha_career']],
+  },
+
+  // Tokens. Mo$ha files the request; the founder reviews it and signs the launch.
+  request_song_token: {
+    check: async (_ctx, arg) => {
+      const uid = await sessionUserId();
+      if (!uid) return SIGN_IN;
+      const blocked = await tokenBlocker(uid);
+      if (blocked) return { nothing: blocked };
+      const songs = await songsWithoutToken(uid);
+      if (!songs.length) return { nothing: 'None of your live songs is waiting for a token. Put a song out first, or check the ones already asked for in your Studio.' };
+      const t = norm(splitSongArg(arg).title);
+      const exact = songs.filter((s) => norm(s.title) === t);
+      const found = !t ? songs : exact.length ? exact : songs.filter((s) => norm(s.title).includes(t));
+      if (!found.length) return { nothing: `I could not find a live song of yours called "${clip(arg)}" that can still get a token. One song has one token.` };
+      const note = 'The founder reviews it and launches it on Base. A token is permanent: one song, one token, and the name cannot be changed. Fans may pay for it and its price can fall to nothing.';
+      if (found.length > 1) return { question: 'Which song do you want a token for?', note, choices: found.slice(0, 6).map((s) => ({ value: s.id, label: s.title })) };
+      return { question: `Ask for a token for "${found[0].title}"?`, confirm: 'Yes, ask for it', note };
+    },
+    run: async (_ctx, arg, choice) => {
+      const uid = await sessionUserId();
+      if (!uid) throw new Error('Sign in first.');
+      const blocked = await tokenBlocker(uid);
+      if (blocked) throw new Error(blocked);
+      const songs = await songsWithoutToken(uid);
+      const t = norm(splitSongArg(arg).title);
+      const song = choice ? songs.find((s) => s.id === choice) : songs.find((s) => norm(s.title) === t) ?? songs.find((s) => !!t && norm(s.title).includes(t)) ?? (songs.length === 1 ? songs[0] : undefined);
+      if (!song) throw new Error('That song cannot get a token any more.');
+      await requestOnchain(song.id);
+      return `Your request for "${song.title}" is in. The founder reviews it and you get a message when it is live.`;
+    },
+    working: 'Sending your request',
+    refresh: [['artist_releases']],
+  },
+
+  request_artist_coin: {
+    check: async () => {
+      const uid = await sessionUserId();
+      if (!uid) return SIGN_IN;
+      const blocked = await tokenBlocker(uid);
+      if (blocked) return { nothing: blocked };
+      const coin = await readArtistCoin((await artistIdOf(uid)) as string);
+      if (coin.state === 'live') return { nothing: `You already have your artist coin${coin.symbol ? `, $${coin.symbol}` : ''}. One artist has one artist coin, so I cannot ask for a second. I can ask for a token for one of your songs instead.` };
+      if (coin.state === 'asked') return { nothing: 'Your artist coin is already with the founder. You get a message when it is live.' };
+      return {
+        question: 'Ask for your one artist coin?',
+        confirm: 'I understand, ask for it',
+        note: `${ONE_COIN} If you already launched one somewhere else, stop here and message the founder. Nobody can promise what it will be worth.`,
+      };
+    },
+    run: async () => {
+      await requestArtistCoin();
+      return 'Your request is in. The founder reviews it, launches it, and you get a message when it is live.';
+    },
+    working: 'Sending your request',
+    refresh: [['my-artist-coin'], ['payout-wallet']],
   },
 };
 

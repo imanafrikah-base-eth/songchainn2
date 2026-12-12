@@ -137,7 +137,7 @@ export async function checkBeforeBuying(address: string, ethAmount: string): Pro
 /** A chain error, said the way a person would say it. */
 function explain(raw: string): { message: string; nothingSpent: boolean; advice: string } {
   const s = (raw || '').toLowerCase();
-  if (/user rejected|user denied|rejected the request/.test(s)) {
+  if (/user rejected|user denied|rejected the request|transaction cancelled/.test(s)) {
     return { message: 'You cancelled it in your wallet. Nothing was spent.', nothingSpent: true, advice: 'They cancelled the purchase themselves. Nothing was spent. Offer to try again, no pressure.' };
   }
   if (/insufficient funds|exceeds balance/.test(s)) {

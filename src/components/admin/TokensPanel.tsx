@@ -27,7 +27,7 @@ interface TokenRow {
   error: string | null;
   creator_wallet: string;
 }
-interface ArtistRow { artist_id: string; artist_name: string | null; wallet_address: string | null; owner_artist_id: string | null; confirmed_at: string | null }
+interface ArtistRow { artist_id: string; artist_name: string | null; wallet_address: string | null; owner_artist_id: string | null; confirmed_at: string | null; coin_requested_at: string | null }
 interface SongRow { id: string; title: string | null; artist_id: string | null; artist_name: string | null; cover_art_url: string | null; distribution: string | null; onchain_requested_at: string | null }
 
 const LOGO = 'https://songchainn.xyz/songchainn-logo.webp';
@@ -54,18 +54,20 @@ export function TokensPanel() {
   const [tax, setTax] = useState(SONG_TAX_PERCENT);
   const [buyerDraft, setBuyerDraft] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [replacesOld, setReplacesOld] = useState(false);
 
   const { data, error: loadError } = useQuery({
     queryKey: ['chain-tokens-admin'],
     queryFn: async () => {
-      const [t, s, a, songs, coins] = await Promise.all([
+      const [t, s, a, songs, coins, oldCoins] = await Promise.all([
         db.from('chain_tokens').select('kind, ref_id, artist_id, name, symbol, token_address, tx_hash, status, error, creator_wallet').order('launched_at'),
         db.from('chain_token_settings').select('buyer_wallet').eq('id', 1).maybeSingle(),
-        db.from('artist_wallets').select('artist_id, artist_name, wallet_address, owner_artist_id, confirmed_at').order('artist_name'),
+        db.from('artist_wallets').select('artist_id, artist_name, wallet_address, owner_artist_id, confirmed_at, coin_requested_at').order('artist_name'),
         db.from('songs').select('id, title, artist_id, artist_name, cover_art_url, distribution, onchain_requested_at').eq('is_published', true).order('created_at', { ascending: false }).limit(500),
         db.from('song_coins').select('song_id').eq('mint_status', 'minted'),
+        db.from('artist_coins').select('artist_id, coin_address').not('coin_address', 'is', null),
       ]);
-      const failed = [t, s, a, songs, coins].find((r) => r.error);
+      const failed = [t, s, a, songs, coins, oldCoins].find((r) => r.error);
       if (failed) throw failed.error;
       // A song that already has its Zora coin never gets a second token.
       const coined = new Set(((coins.data ?? []) as Array<{ song_id: string }>).map((c) => c.song_id));
@@ -73,6 +75,7 @@ export function TokensPanel() {
         tokens: (t.data ?? []) as TokenRow[],
         buyer: (s.data?.buyer_wallet ?? null) as string | null,
         artists: ((a.data ?? []) as ArtistRow[]).filter((r) => r.wallet_address && /^0x[0-9a-fA-F]{40}$/.test(r.wallet_address)),
+        oldCoins: new Map(((oldCoins.data ?? []) as Array<{ artist_id: string; coin_address: string }>).map((c) => [c.artist_id, c.coin_address])),
         songs: ((songs.data ?? []) as SongRow[]).filter((r) => !coined.has(r.id)),
       };
     },
@@ -102,6 +105,7 @@ export function TokensPanel() {
   };
   const pickArtist = (id: string) => {
     setArtistId(id);
+    setReplacesOld(false);
     setSongId('');
     const a = artists.find((x) => x.artist_id === id);
     setCreator(a?.wallet_address ?? '');
@@ -137,6 +141,23 @@ export function TokensPanel() {
     document.getElementById('token-launch')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  // Artists who asked for their one artist coin and do not have it yet.
+  const askedCoins = artists.filter((a) => a.coin_requested_at && !has('artist', a.artist_id));
+  const reviewCoin = (a: ArtistRow) => {
+    if (busy) return;
+    setKind('artist');
+    setSongId('');
+    setArtistId(a.artist_id);
+    setReplacesOld(false);
+    setCreator(a.wallet_address ?? '');
+    setName(a.artist_name ?? '');
+    setSymbol(tickerFrom(a.artist_name ?? ''));
+    const pic = (data?.songs ?? []).find((s) => !!s.artist_id && s.artist_id === a.owner_artist_id && s.cover_art_url?.startsWith('https://'));
+    setImage(pic?.cover_art_url ?? '');
+    document.getElementById('token-launch')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const oldCoin = kind === 'artist' && artistId ? data?.oldCoins.get(ownerOf(artistId) ?? '') ?? null : null;
+
   const refId = kind === 'platform' ? 'songchainn' : kind === 'artist' ? artistId : songId;
   const plan: LaunchPlan = {
     kind,
@@ -153,6 +174,7 @@ export function TokensPanel() {
   const problems = [
     ...(refId ? [] : [kind === 'song' ? 'Pick a song.' : 'Pick an artist.']),
     ...(refId && has(kind, refId) ? ['This one already has a token.'] : []),
+    ...(oldCoin && !replacesOld ? ['This artist already has an artist coin. One artist has one artist coin: tick the box only if the new one replaces it everywhere.'] : []),
     ...planProblems(plan),
   ];
   const split = splitOfTrade(plan);
@@ -169,6 +191,14 @@ export function TokensPanel() {
 
   const launch = async () => {
     if (problems.length) return;
+    setBusy('Checking nobody launched it already');
+    // Read again right now: this list may be old, and a launch on Base cannot be taken back.
+    const { data: fresh, error: freshError } = await db.from('chain_tokens').select('status').eq('kind', kind).eq('ref_id', refId).neq('status', 'failed');
+    if (freshError || (fresh ?? []).length) {
+      setBusy(null);
+      qc.invalidateQueries({ queryKey: ['chain-tokens-admin'] });
+      return toast.error(freshError ? 'Could not check for an existing token, so nothing was launched. Try again.' : 'This one already has a token. Nothing was launched.');
+    }
     setBusy('Confirm the launch in your wallet');
     const row = {
       kind, ref_id: refId, artist_id: plan.artistId, name: name.trim(), symbol,
@@ -266,6 +296,26 @@ export function TokensPanel() {
         )}
       </section>
 
+      {askedCoins.length > 0 && (
+        <section className="rounded-xl border border-border p-4 space-y-3">
+          <div>
+            <h3 className="font-medium text-foreground">Asked for their artist coin ({askedCoins.length})</h3>
+            <p className="text-sm text-muted-foreground">One artist has one artist coin, for good. Check they did not launch one somewhere else.</p>
+          </div>
+          <ul className="divide-y divide-border">
+            {askedCoins.map((a) => (
+              <li key={a.artist_id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-foreground">{a.artist_name ?? a.artist_id}</p>
+                  <p className="text-xs text-muted-foreground">pays <span className="font-mono">{short(a.wallet_address ?? '')}</span>{a.confirmed_at ? ', confirmed by the artist' : ', set by you'}</p>
+                </div>
+                <button type="button" onClick={() => reviewCoin(a)} disabled={!!busy} className="min-h-10 shrink-0 rounded-lg bg-secondary px-3 py-2 text-sm font-medium text-foreground disabled:opacity-50">Review</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <FeesClaim owners={feeOwners} />
 
       <section className="rounded-xl border border-border p-4 space-y-2">
@@ -323,6 +373,13 @@ export function TokensPanel() {
             <li>Clanker (contracts and locked pool): <span className="text-foreground">{split.clanker}%</span></li>
           </ul>
         </div>
+
+        {oldCoin && (
+          <label className="flex items-start gap-2 rounded-lg border border-border p-3 text-sm text-foreground">
+            <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={replacesOld} onChange={(e) => setReplacesOld(e.target.checked)} />
+            <span>This artist already has a coin at <span className="font-mono">{short(oldCoin)}</span>. The new one replaces it everywhere, and the artist agreed. People holding the old one do not move across.</span>
+          </label>
+        )}
 
         {problems.length > 0 && <ul className="text-sm text-destructive list-disc pl-5">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
 

@@ -19,6 +19,7 @@ import { ShareSongButton } from '@/components/ShareSongButton';
 import { OnchainVerifiedBadge } from '@/components/OnchainVerifiedBadge';
 import { SongInfoSections } from '@/components/song/SongInfoSections';
 import { SongActivity } from '@/components/song/SongActivity';
+import { BackSongButton } from '@/components/song/BackSongButton';
 import { AddToPlaylistDialog } from '@/components/song/AddToPlaylistDialog';
 import { earnedPlacement } from '@/lib/placement';
 import { useSongDetails } from '@/lib/songDetails';
@@ -371,6 +372,8 @@ export default function SongDetail({ songIdOverride }: { songIdOverride?: string
                   <Heart className={cn("w-5 h-5", liked && "fill-current")} />
                   {liked ? 'Liked' : 'Like'}
                 </Button>
+
+                <BackSongButton song={{ id: song.id, title: song.title, artist: artist.name }} className="h-11 gap-0 rounded-md px-8" />
 
                 <ShareSongButton 
                   songId={song.id} 
