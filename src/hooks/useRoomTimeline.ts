@@ -19,6 +19,10 @@ export interface RoomEntry {
   requestId: string | null;
   requestedBy: string | null;
   requesterName: string | null;
+  /** DJ $huffle's move into this record, overlapping the one before by mixSeconds. */
+  mixMove: 'blend' | 'ride' | 'slam' | 'cut' | null;
+  mixSeconds: number;
+  mixWhy: string | null;
 }
 
 export interface RoomWaitingRequest {
@@ -60,6 +64,9 @@ export async function fetchRoomTimeline(): Promise<RoomTimeline> {
       requestId: e.request_id ? String(e.request_id) : null,
       requestedBy: e.requested_by ? String(e.requested_by) : null,
       requesterName: e.requester_name ? String(e.requester_name) : null,
+      mixMove: (['blend', 'ride', 'slam', 'cut'] as const).find((m) => m === e.mix_move) ?? null,
+      mixSeconds: Number(e.mix_seconds) || 0,
+      mixWhy: e.mix_why ? String(e.mix_why) : null,
     })),
     waiting: (raw.waiting ?? []).map((w) => ({
       id: String(w.id),
@@ -76,7 +83,11 @@ export const roomClock = (timeline: RoomTimeline) => Date.now() + timeline.offse
 
 /** The entry playing at `serverNowMs`, and the one after it. */
 export function roomEntriesAt(timeline: RoomTimeline, serverNowMs: number) {
-  const index = timeline.entries.findIndex((e) => e.startsAt <= serverNowMs && e.endsAt > serverNowMs);
+  // Records overlap while DJ $huffle mixes; the one coming in is the one on now.
+  let index = -1;
+  timeline.entries.forEach((e, i) => {
+    if (e.startsAt <= serverNowMs && e.endsAt > serverNowMs) index = i;
+  });
   if (index < 0) return { current: null, next: timeline.entries.find((e) => e.startsAt > serverNowMs) ?? null };
   return { current: timeline.entries[index], next: timeline.entries[index + 1] ?? null };
 }

@@ -7,6 +7,7 @@ import { ROOM_TIMELINE_KEY, roomClock, roomEntriesAt, useRoomTimeline, type Room
 import { useRoomSongs } from '@/hooks/useRoomSongs';
 import { roomListenGroup, setListenGroupResolver } from '@/lib/listenGroup';
 import type { Song } from '@/data/musicData';
+import { planMixes } from '@/lib/djMix';
 
 /**
  * Holds the player to the Room's schedule for as long as the person is in the
@@ -63,6 +64,19 @@ function RoomTimelineDriver({ currentSongId }: { currentSongId: string | null })
     }, Math.max(1000, wait));
     return () => window.clearTimeout(timer);
   }, [queryClient, timeline]);
+
+  // DJ $huffle's moves between the scheduled records, so every listener mixes the same way.
+  useEffect(() => {
+    if (!timeline) return;
+    const entries = timeline.entries;
+    planMixes(
+      entries.slice(1).flatMap((e, i) =>
+        e.mixMove
+          ? [{ from: entries[i].songId, to: e.songId, plan: { move: e.mixMove, seconds: e.mixSeconds, why: e.mixWhy ?? '' } }]
+          : [],
+      ),
+    );
+  }, [timeline]);
 
   // Hold the player to the schedule, once a second.
   const lastCatalogRefreshRef = useRef(0);

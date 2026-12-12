@@ -1,53 +1,35 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArtistName } from '@/components/ArtistName';
-import { Music2, PauseCircle, PlayCircle, Shuffle, User2 } from 'lucide-react';
+import { Disc3, Music2, PauseCircle, PlayCircle, Shuffle, User2 } from 'lucide-react';
 import { Navigation } from '@/components/Navigation';
 import { AudioPlayer } from '@/components/AudioPlayer';
 import { AnimatedBackground } from '@/components/ui/animated-background';
 import { AmbientBackground } from '@/components/AmbientBackground';
 import { Button } from '@/components/ui/button';
 import { usePlayerActions, usePlayerState } from '@/context/PlayerContext';
-import { ARTISTS, SONGS, Song, buildCatalogs, songInArtistCatalog } from '@/data/musicData';
-import { usePublishedCatalog } from '@/hooks/usePublishedCatalog';
+import { Song, songInArtistCatalog } from '@/data/musicData';
+import { useLiveCatalog } from '@/hooks/useLiveCatalog';
+import { useDjTraits } from '@/hooks/useDjTraits';
+import { buildDjSet, DJ_MOODS, type DjMood, type SetEntry } from '@/lib/djBrain';
+import { planMixes } from '@/lib/djMix';
 
 type DjMode = 'artists' | 'all-songs' | 'catalogs';
 
-function shuffleSongs(songs: Song[], options?: { avoidConsecutiveArtist?: boolean }) {
-  const list = [...songs];
-  for (let i = list.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  if (!options?.avoidConsecutiveArtist || list.length < 2) {
-    return list;
-  }
-
-  // Re-order in-place to minimize back-to-back same artist in non-artist shuffle modes.
-  for (let i = 1; i < list.length; i += 1) {
-    if (list[i].artistId !== list[i - 1].artistId) continue;
-    let swapIndex = -1;
-    for (let j = i + 1; j < list.length; j += 1) {
-      if (list[j].artistId !== list[i - 1].artistId) {
-        swapIndex = j;
-        break;
-      }
-    }
-    if (swapIndex !== -1) {
-      [list[i], list[swapIndex]] = [list[swapIndex], list[i]];
-    }
-  }
-  return list;
-}
+/* The set playing, kept outside the page so walking away and back still shows what is next. */
+let liveSet: { entries: SetEntry[]; label: string } | null = null;
 
 export default function DjShuffle() {
   const [mode, setMode] = useState<DjMode>('all-songs');
   const [selectedArtistIds, setSelectedArtistIds] = useState<string[]>([]);
   const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>([]);
+  const [mood, setMood] = useState<DjMood>('journey');
+  const [set, setSet] = useState(liveSet);
+  const traits = useDjTraits();
   const { playQueue, pause } = usePlayerActions();
   const { currentSong, isPlaying } = usePlayerState();
   /* The DJ's own clip runs only while the DJ is on and the music is actually
      playing: it starts with Start Shuffle and stops the moment the music does. */
-  const [djOn, setDjOn] = useState(false);
+  const [djOn, setDjOn] = useState(Boolean(liveSet));
   const clipRef = useRef<HTMLVideoElement>(null);
   const rolling = djOn && isPlaying;
   useEffect(() => {
@@ -59,17 +41,7 @@ export default function DjShuffle() {
 
   /* The founding catalogue plus everything published since, so an artist who
      joins today is in the DJ's crates as soon as their first song is live. */
-  const { songs: publishedSongs, artists: publishedArtists } = usePublishedCatalog();
-  const allSongs = useMemo(() => {
-    const byId = new Map<string, Song>();
-    for (const s of [...SONGS, ...publishedSongs]) byId.set(String(s.id), s);
-    return Array.from(byId.values());
-  }, [publishedSongs]);
-  const allArtists = useMemo(() => {
-    const ids = new Set(ARTISTS.map((a) => String(a.id)));
-    return [...ARTISTS, ...publishedArtists.filter((a) => !ids.has(String(a.id)))];
-  }, [publishedArtists]);
-  const allCatalogs = useMemo(() => buildCatalogs(allSongs), [allSongs]);
+  const { songs: allSongs, artists: allArtists, catalogs: allCatalogs } = useLiveCatalog();
 
   const selectedArtistSongs = useMemo(
     () => allSongs.filter((song) => selectedArtistIds.some((id) => songInArtistCatalog(song, id))),
@@ -88,16 +60,42 @@ export default function DjShuffle() {
     (mode === 'artists' && selectedArtistSongs.length > 0) ||
     (mode === 'catalogs' && selectedCatalogSongs.length > 0);
 
+  const sourceSongs: Song[] =
+    mode === 'artists' ? selectedArtistSongs : mode === 'catalogs' ? selectedCatalogSongs : allSongs;
+
+  /* Who is in the crate: every artist the shuffle draws from, with how many of their songs. */
+  const rotation = useMemo(() => {
+    const songs = set ? set.entries.map((e) => e.song) : sourceSongs;
+    const byArtist = new Map<string, { id: string; name: string; count: number }>();
+    for (const s of songs) {
+      const k = String(s.artistId ?? s.artist);
+      const row = byArtist.get(k) ?? { id: String(s.artistId ?? ''), name: s.artist, count: 0 };
+      row.count += 1;
+      byArtist.set(k, row);
+    }
+    return { songs: songs.length, artists: [...byArtist.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)) };
+  }, [set, sourceSongs]);
+
+  const upNext = useMemo(() => {
+    if (!set) return [];
+    const i = currentSong ? set.entries.findIndex((e) => e.song.id === currentSong.id) : -1;
+    return set.entries.slice(i + 1, i + 7);
+  }, [set, currentSong]);
+  const nowMix = useMemo(() => set?.entries.find((e) => e.song.id === currentSong?.id)?.mix ?? null, [set, currentSong]);
+
   const startDjShuffle = () => {
     setDjOn(true);
-    let sourceSongs: Song[] = allSongs;
-    if (mode === 'artists') sourceSongs = selectedArtistSongs;
-    if (mode === 'catalogs') sourceSongs = selectedCatalogSongs;
-    const shuffled = shuffleSongs(sourceSongs, {
-      avoidConsecutiveArtist: mode !== 'artists',
-    });
-    if (!shuffled.length) return;
-    playQueue(shuffled, { startIndex: 0 });
+    // One artist picked is the only time an artist plays twice running.
+    const oneArtist = mode === 'artists' && selectedArtistIds.length === 1;
+    const entries = buildDjSet(sourceSongs, traits, { mood, oneArtist });
+    if (!entries.length) return;
+    planMixes(entries.slice(1).flatMap((e, i) => (e.mix ? [{ from: entries[i].song.id, to: e.song.id, plan: e.mix }] : [])));
+    const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const label =
+      mode === 'all-songs' ? 'All songs' : mode === 'catalogs' ? plural(selectedCatalogIds.length, 'catalog') : plural(selectedArtistIds.length, 'artist');
+    liveSet = { entries, label };
+    setSet(liveSet);
+    playQueue(entries.map((e) => e.song), { startIndex: 0, keepOrder: true });
     try {
       localStorage.setItem('songchainn_dj_shuffle_active', '1');
     } catch {
@@ -107,6 +105,8 @@ export default function DjShuffle() {
 
   const stopDjShuffle = () => {
     setDjOn(false);
+    liveSet = null;
+    setSet(null);
     pause();
     try {
       localStorage.removeItem('songchainn_dj_shuffle_active');
@@ -146,8 +146,24 @@ export default function DjShuffle() {
               </p>
               <h1 className="text-3xl font-bold text-white sm:text-4xl">DJ $huffle</h1>
               <p className="text-sm text-zinc-200 sm:text-base">
-                Pick artists, songs, or catalogs and let DJ $huffle keep the music flowing in nonstop random order.
+                Pick artists, songs or catalogs. DJ $huffle mixes them the way DJ Afrikah does on ZAO MixZ: in key, in tempo, riddims back to back, a different move every change, and never the same artist twice in a row unless you picked just one.
               </p>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Mood of the set">
+                {DJ_MOODS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMood(m.id)}
+                    title={m.hint}
+                    aria-pressed={mood === m.id}
+                    className={`min-h-[36px] rounded-full border px-3 py-1.5 text-xs transition ${
+                      mood === m.id ? 'border-emerald-300/60 bg-emerald-500/20 text-emerald-100' : 'border-white/15 bg-black/40 text-zinc-200 hover:border-cyan-300/40'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={startDjShuffle} disabled={!canStart} className="bg-emerald-400 text-black hover:bg-emerald-300">
                   <PlayCircle className="mr-2 h-4 w-4" />
@@ -161,6 +177,7 @@ export default function DjShuffle() {
               <p className="text-xs text-zinc-300">
                 Now Playing: {currentSong ? `${currentSong.title} · ${currentSong.artist}` : 'Nothing yet'} {isPlaying ? '(Live)' : ''}
               </p>
+              {set && nowMix && <p className="text-xs text-emerald-200/90">Mixed in: {nowMix.why}</p>}
             </div>
             <div className="rounded-2xl border border-cyan-300/25 bg-black/45 p-2">
               <video
@@ -175,6 +192,46 @@ export default function DjShuffle() {
                 className="h-full w-full rounded-xl object-cover"
               />
             </div>
+          </div>
+        </section>
+
+        <section className="grid gap-4 lg:grid-cols-2">
+          <div className="rounded-3xl border border-cyan-400/25 bg-black/55 p-4 sm:p-6 space-y-3 min-w-0">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-lg font-semibold text-white">In rotation</h2>
+              <span className="text-xs text-zinc-400">{set ? `${set.label}, playing` : mode === 'all-songs' ? 'All songs' : 'Your picks'}</span>
+            </div>
+            <p className="text-sm text-zinc-300">
+              {rotation.artists.length} {rotation.artists.length === 1 ? 'artist' : 'artists'}, {rotation.songs} {rotation.songs === 1 ? 'song' : 'songs'}
+            </p>
+            {rotation.artists.length === 0 ? (
+              <p className="text-sm text-zinc-400">Pick at least one {mode === 'catalogs' ? 'catalog' : 'artist'} below.</p>
+            ) : (
+              <div className="flex max-h-[220px] flex-wrap gap-1.5 overflow-y-auto pr-1">
+                {rotation.artists.map((a) => (
+                  <span key={a.id || a.name} className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-xs text-zinc-100">
+                    <span className="truncate"><ArtistName name={a.name} artistId={a.id || undefined} size={12} /></span>
+                    <span className="shrink-0 text-zinc-400">{a.count}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="rounded-3xl border border-cyan-400/25 bg-black/55 p-4 sm:p-6 space-y-3 min-w-0">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-white"><Disc3 className="h-4 w-4 text-emerald-300" />Up next in the mix</h2>
+            {upNext.length === 0 ? (
+              <p className="text-sm text-zinc-400">{set ? 'That was the last song in this set.' : 'Start the shuffle and the next songs show here, with how each one gets mixed in.'}</p>
+            ) : (
+              <ol className="space-y-2">
+                {upNext.map((e) => (
+                  <li key={e.song.id} className="min-w-0 rounded-xl border border-white/10 bg-black/30 px-3 py-2">
+                    <div className="truncate text-sm text-zinc-100">{e.song.title}</div>
+                    <div className="truncate text-xs text-zinc-400"><ArtistName name={e.song.artist} artistId={e.song.artistId} size={12} /></div>
+                    {e.mix && <div className="truncate text-[11px] text-emerald-200/80">{e.mix.why}</div>}
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
         </section>
 

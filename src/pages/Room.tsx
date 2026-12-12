@@ -1622,11 +1622,11 @@ export default function Room() {
   }, [cancelRoomRequest]);
 
   // What comes up: the next song on the schedule, then the rest of the request line.
-  const upNextSongs = useMemo<Array<{ song: Song; requestedBy?: string }>>(() => {
-    const out: Array<{ song: Song; requestedBy?: string }> = [];
+  const upNextSongs = useMemo<Array<{ song: Song; requestedBy?: string; mixWhy?: string }>>(() => {
+    const out: Array<{ song: Song; requestedBy?: string; mixWhy?: string }> = [];
     const next = roomNext;
     const nextSong = next ? roomSongById.get(next.songId) : undefined;
-    if (next && nextSong) out.push({ song: nextSong, requestedBy: next.requestId ? next.requesterName || 'A listener' : undefined });
+    if (next && nextSong) out.push({ song: nextSong, requestedBy: next.requestId ? next.requesterName || 'A listener' : undefined, mixWhy: next.mixWhy ?? undefined });
     for (const entry of requestLine) {
       if (next?.requestId === entry.requestId) continue;
       out.push({ song: entry.song, requestedBy: entry.requesterName });
@@ -1649,10 +1649,12 @@ export default function Room() {
     const current = roomCurrent;
     if (!current || !timeline) return { elapsed: 0, remaining: 0, progress: 0 };
     const now = segmentNowMs + timeline.offsetMs;
-    const total = Math.max(1, (current.endsAt - current.startsAt) / 1000);
+    // The next record comes in under this one, so this one is over when that one starts.
+    const until = roomNext ? Math.min(current.endsAt, roomNext.startsAt) : current.endsAt;
+    const total = Math.max(1, (until - current.startsAt) / 1000);
     const elapsed = Math.min(total, Math.max(0, (now - current.startsAt) / 1000));
     return { elapsed, remaining: total - elapsed, progress: elapsed / total };
-  }, [roomCurrent, segmentNowMs, timeline]);
+  }, [roomCurrent, roomNext, segmentNowMs, timeline]);
 
   if (!user) return null;
 
@@ -2041,7 +2043,7 @@ export default function Room() {
                   />
                 </div>
                 <div className="mt-3 space-y-2 overflow-y-auto pr-1">
-                  {upNextSongs.map(({ song, requestedBy }) => (
+                  {upNextSongs.map(({ song, requestedBy, mixWhy }) => (
                     <div key={song.id} className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${requestedBy ? 'border-primary/30 bg-primary/10' : 'border-white/10 bg-black/20'}`}>
                       <div className="w-9 h-9 rounded-lg bg-white/10 overflow-hidden flex-shrink-0">
                         {song.coverImage ? (
@@ -2057,6 +2059,7 @@ export default function Room() {
                         <div className="text-sm text-zinc-100 truncate">{song.title}</div>
                         <div className="text-xs text-zinc-400 truncate"><ArtistName name={song.artist} artistId={song.artistId} size={12} /></div>
                         {requestedBy && <div className="truncate text-[11px] font-medium text-primary">Asked for by {requestedBy}</div>}
+                        {mixWhy && <div className="truncate text-[11px] text-zinc-400">DJ $huffle: {mixWhy}</div>}
                       </div>
                     </div>
                   ))}

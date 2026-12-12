@@ -5,6 +5,7 @@ import { Playlist, PlaylistCollaboratorWithProfile } from '@/types/database';
 import { useToast } from '@/hooks/use-toast';
 import { supabase, isSupabaseConfigured } from '@/integrations/supabase/client';
 import { broadcastCountDelta } from '@/hooks/usePopularity';
+import { announceFollow, onFollowChange } from '@/lib/followSync';
 import { profileHasRealName } from '@/lib/realName';
 import { getLikedArtists, getLikedSongs, getPlaylistSongs as getLocalPlaylistSongs, listPlaylists, savePlaylists, setPlaylistSongs, setLikedArtists as saveLocalLikedArtists, setLikedSongs as saveLocalLikedSongs } from '@/lib/localDb';
 
@@ -134,6 +135,18 @@ export function useAudienceInteractions() {
     localStorage.setItem(storageKey, JSON.stringify(savedCatalogs));
   }, [savedCatalogs, user]);
 
+  // A follow made by any other button on the page shows here too.
+  useEffect(() => {
+    const uid = user?.id;
+    if (!uid) return;
+    return onFollowChange(({ userId, artistId, following }) => {
+      if (userId !== uid) return;
+      setLikedArtists((prev) =>
+        following ? (prev.includes(artistId) ? prev : [...prev, artistId]) : prev.filter((id) => id !== artistId),
+      );
+    });
+  }, [user?.id]);
+
   // Like/Unlike Song
   const toggleLikeSong = useCallback(async (songId: string) => {
     if (!user) return;
@@ -191,25 +204,25 @@ export function useAudienceInteractions() {
     const delta = isLiked ? -1 : 1;
     const next = isLiked ? likedArtists.filter((id) => id !== artistId) : [...likedArtists, artistId];
 
-    // Optimistic local state update
-    setLikedArtists(next);
+    const applyCount = (change: number) => {
+      queryClient.setQueryData(['artist-follower-counts'], (old: any[] | undefined) => {
+        if (!old) return old;
+        return old.map((item: any) =>
+          String(item.artist_id) === String(artistId)
+            ? { ...item, follower_count: Math.max(0, (item.follower_count || 0) + change) }
+            : item,
+        );
+      });
+    };
 
-    // Optimistic cache update — follower count changes instantly for this user
-    queryClient.setQueryData(['artist-follower-counts'], (old: any[] | undefined) => {
-      if (!old) return old;
-      return old.map((item: any) =>
-        String(item.artist_id) === String(artistId)
-          ? { ...item, follower_count: Math.max(0, (item.follower_count || 0) + delta) }
-          : item,
-      );
-    });
-
-    // Broadcast to all other connected clients for instant cross-app update
-    broadcastCountDelta('follow', { artistId, delta });
+    // Optimistic: this button, every other Follow button, and the count move at once.
+    announceFollow({ userId: user.id, artistId, following: !isLiked });
+    applyCount(delta);
 
     if (isSyntheticId(user.id)) {
       // No Supabase session — persist to local storage only
       saveLocalLikedArtists(user.id, next);
+      broadcastCountDelta('follow', { artistId, delta });
       toast({ title: isLiked ? 'Artist unfollowed' : 'Artist followed!' });
       return;
     }
@@ -218,32 +231,35 @@ export function useAudienceInteractions() {
       if (isLiked) {
         const { error } = await supabase.from('liked_artists').delete().eq('user_id', user.id).eq('artist_id', artistId);
         if (error) throw error;
+        broadcastCountDelta('follow', { artistId, delta });
       } else {
-        const { error } = await supabase.from('liked_artists').insert({ user_id: user.id, artist_id: artistId } as any);
+        // Already following (the list here was stale or still loading) is not a failure:
+        // the tap asked to follow, and they do. Only a new row comes back from the select.
+        const { data: added, error } = await supabase
+          .from('liked_artists')
+          .upsert({ user_id: user.id, artist_id: artistId } as any, { onConflict: 'user_id,artist_id', ignoreDuplicates: true })
+          .select('id');
         if (error) throw error;
-        // Create feed post for artist follow
-        await supabase.from('social_posts').insert({
-          user_id: user.id,
-          post_type: 'artist_follow',
-          artist_id: artistId,
-          metadata: { artist_id: artistId, action: 'followed' },
-          visibility: 'public',
-        } as any);
+        if (added && added.length > 0) {
+          broadcastCountDelta('follow', { artistId, delta });
+          // Create feed post for artist follow
+          await supabase.from('social_posts').insert({
+            user_id: user.id,
+            post_type: 'artist_follow',
+            artist_id: artistId,
+            metadata: { artist_id: artistId, action: 'followed' },
+            visibility: 'public',
+          } as any);
+        }
       }
       // Trigger a fresh DB count for everyone via postgres_changes (already handled by usePopularity listener)
       queryClient.invalidateQueries({ queryKey: ['artist-follower-counts'] });
       toast({ title: isLiked ? 'Artist unfollowed' : 'Artist followed!' });
-    } catch {
+    } catch (err) {
+      console.warn('[follow] not saved', err);
       // Revert optimistic updates on failure
-      setLikedArtists(likedArtists);
-      queryClient.setQueryData(['artist-follower-counts'], (old: any[] | undefined) => {
-        if (!old) return old;
-        return old.map((item: any) =>
-          String(item.artist_id) === String(artistId)
-            ? { ...item, follower_count: Math.max(0, (item.follower_count || 0) - delta) }
-            : item,
-        );
-      });
+      announceFollow({ userId: user.id, artistId, following: isLiked });
+      applyCount(-delta);
       toast({ title: 'Could not update artist follow', variant: 'destructive' });
     }
   }, [user, likedArtists, queryClient, toast]);

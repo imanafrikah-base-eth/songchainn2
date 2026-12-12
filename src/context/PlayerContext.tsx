@@ -3,6 +3,8 @@ import { Song } from '@/data/musicData';
 import { liveSongs } from '@/lib/liveCatalog';
 import { supabase } from '@/integrations/supabase/client';
 import { setRoomListening } from '@/lib/playSource';
+import { mixFor } from '@/lib/djMix';
+import { moveGains, sameArtist } from '@/lib/djBrain';
 
 /** Where the Room's schedule says every listener should be right now. */
 export interface RoomSyncTarget {
@@ -40,7 +42,8 @@ interface PlayerActionsContext {
   playNext: () => void;
   playPrevious: () => void;
   addToQueue: (song: Song) => void;
-  playQueue: (songs: Song[], options?: { startIndex?: number }) => void;
+  /** keepOrder: the order is the point (a DJ set), so the player's own shuffle steps aside. */
+  playQueue: (songs: Song[], options?: { startIndex?: number; keepOrder?: boolean }) => void;
   jumpToIndex: (index: number) => void;
   removeFromQueue: (index: number) => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
@@ -149,7 +152,32 @@ function pickAutoplayContinuation(currentQueue: Song[], playedIds: Set<string>):
     take(pool.filter(song => !excluded.has(song.id)));
   }
 
-  return picks;
+  // Never the same artist twice running, where the picks allow it.
+  const ordered: Song[] = [];
+  let last: Song | undefined = currentQueue[currentQueue.length - 1];
+  while (picks.length) {
+    const i = Math.max(0, picks.findIndex((s) => !sameArtist(last, s)));
+    last = picks.splice(i, 1)[0];
+    ordered.push(last);
+  }
+  return ordered;
+}
+
+/** iPhones ignore volume set by a page, so two records would play over each other at full. */
+let volumeWorks: boolean | null = null;
+function canMixByVolume() {
+  if (volumeWorks === null) {
+    const probe = new Audio();
+    probe.volume = 0.5;
+    volumeWorks = Math.abs(probe.volume - 0.5) < 0.01;
+  }
+  return volumeWorks;
+}
+
+/** The planned DJ move between two records, shortened to a cut where it cannot be mixed. */
+function plannedMix(from: string | null | undefined, to: string | null | undefined) {
+  const plan = mixFor(from, to);
+  return plan && !canMixByVolume() ? { ...plan, move: 'cut' as const, seconds: 0.5 } : plan;
 }
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
@@ -175,9 +203,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const nextAudioRef = useRef<HTMLAudioElement | null>(null);
-  const playNextRef = useRef<() => void>(() => {});
+  const playNextRef = useRef<(auto?: boolean) => void>(() => {});
   const crossfadeTriggeredRef = useRef(false);
   const isCrossfadingRef = useRef(false);
+  // The change under way: its number, and how to finish it now (null while the record loads).
+  const mixIdRef = useRef(0);
+  const finishMixRef = useRef<(() => void) | null>(null);
+  // The record still loading for a change, so a second tap does not start its load over.
+  const loadingSongIdRef = useRef<string | null>(null);
+  // Someone tapped for this change, so it comes in on the short fade, not the long DJ move.
+  const hurryMixRef = useRef(false);
   const volumeRef = useRef(readStoredVolume());
   // Where the volume was before M muted it, so M again brings it back.
   const lastAudibleVolumeRef = useRef(volumeRef.current > 0 ? volumeRef.current : DEFAULT_VOLUME);
@@ -201,6 +236,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   } | null>(null);
   const crossfadeDuration = 2600;
   const crossfadeThreshold = 2.6;
+  // How early the change out of the record playing starts: a planned DJ move overlaps longer.
+  const mixLeadRef = useRef(crossfadeThreshold);
 
   // Initialize audio elements - runs once on mount
   useEffect(() => {
@@ -282,6 +319,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!audio) return;
 
     const handleTimeUpdate = () => {
+      if (isCrossfadingRef.current) {
+        // Mid mix the record on screen is the one coming in, so its clock is the one shown.
+        const incoming = nextAudioRef.current;
+        if (finishMixRef.current && incoming) {
+          setCurrentTime(incoming.currentTime);
+          if (Number.isFinite(incoming.duration)) setDuration(incoming.duration);
+        }
+        return;
+      }
       setCurrentTime(audio.currentTime);
       reportPositionState(audio);
 
@@ -290,11 +336,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (
         !crossfadeTriggeredRef.current && 
         audio.duration > 0 && 
-        timeRemaining <= crossfadeThreshold && 
+        timeRemaining <= mixLeadRef.current && 
         timeRemaining > 0
       ) {
         crossfadeTriggeredRef.current = true;
-        playNextRef.current();
+        playNextRef.current(true);
       }
     };
 
@@ -310,9 +356,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!audio) return;
 
     const handleEnded = () => {
+      // The old record running out under a mix is the mix working.
+      if (isCrossfadingRef.current) return;
       // Only trigger next song if crossfade wasn't already started
       if (!crossfadeTriggeredRef.current) {
-        playNextRef.current();
+        playNextRef.current(true);
       }
       crossfadeTriggeredRef.current = false;
     };
@@ -323,12 +371,39 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
   }, [audioVersion]);
 
-  // Crossfade transition function
-  const crossfadeToSong = useCallback(async (song: Song) => {
-    if (!audioRef.current || !nextAudioRef.current || isCrossfadingRef.current) return;
+  // Land a change under way right now, so a tap during a long mix acts on the record
+  // coming in instead of being ignored.
+  const landMix = useCallback(() => {
+    if (!isCrossfadingRef.current) return;
+    if (finishMixRef.current) {
+      finishMixRef.current();
+      return;
+    }
+    // Still loading: call it off, the record playing stays.
+    mixIdRef.current += 1;
+    loadingSongIdRef.current = null;
+    nextAudioRef.current?.pause();
+    isCrossfadingRef.current = false;
+    crossfadeTriggeredRef.current = false;
+    setIsCrossfading(false);
+  }, []);
 
+  // Crossfade transition function. `planned` plays DJ $huffle's move; a tap gets the short fade.
+  const crossfadeToSong = useCallback(async (song: Song, planned = false) => {
+    if (isCrossfadingRef.current && loadingSongIdRef.current === song.id) {
+      if (!planned) hurryMixRef.current = true;
+      return;
+    }
+    landMix();
+    if (!audioRef.current || !nextAudioRef.current) return;
+
+    const mixId = ++mixIdRef.current;
+    finishMixRef.current = null;
+    loadingSongIdRef.current = song.id;
+    hurryMixRef.current = !planned;
     isCrossfadingRef.current = true;
     setIsCrossfading(true);
+    const fromId = currentSongRef.current?.id;
     const currentAudio = audioRef.current;
     const nextAudio = nextAudioRef.current;
     
@@ -342,6 +417,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     try {
       await nextAudio.play();
     } catch {
+      if (mixId !== mixIdRef.current) return;
+      loadingSongIdRef.current = null;
       try {
         currentAudio.src = song.audioUrl;
         currentAudio.currentTime = 0;
@@ -360,46 +437,60 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       return;
     }
     
+    if (mixId !== mixIdRef.current) return;
+    loadingSongIdRef.current = null;
+
+    // A DJ move planned for this change (DJ $huffle's set, or the Room's schedule), else the short fade.
+    const plan = hurryMixRef.current ? null : plannedMix(fromId, song.id);
+    const mixMs = plan ? Math.max(300, plan.seconds * 1000) : crossfadeDuration;
+    const shape = plan?.move ?? 'fade';
+
     // Update state immediately for UI
     setCurrentSong(song);
     setIsPlaying(true);
     setCurrentTime(0);
     
-    const steps = 20;
-    const stepDuration = crossfadeDuration / steps;
-    let step = 0;
-    
-    const fadeInterval = setInterval(() => {
-      step++;
-      const progress = step / steps;
+    // Timed by the clock, not by counting ticks: a phone in a pocket slows timers right down,
+    // and a counted mix would drag on for minutes.
+    const startedAt = performance.now();
+    const fadeInterval = window.setInterval(() => {
+      const progress = Math.min(1, (performance.now() - startedAt) / mixMs);
       const targetVolume = volumeRef.current;
-      
-      // Fade out current, fade in next
-      currentAudio.volume = Math.max(0, targetVolume * (1 - progress));
-      nextAudio.volume = Math.min(targetVolume, targetVolume * progress);
-      
-      if (step >= steps) {
-        clearInterval(fadeInterval);
 
-        currentAudio.pause();
-        currentAudio.src = '';
+      // The move's shape: how loud each record is at this point of the mix
+      const g = moveGains(shape, progress);
+      currentAudio.volume = Math.max(0, Math.min(1, targetVolume * g.out));
+      nextAudio.volume = Math.max(0, Math.min(1, targetVolume * g.in));
 
-        // Swap refs — next audio becomes current
-        const temp = audioRef.current;
-        audioRef.current = nextAudioRef.current;
-        nextAudioRef.current = temp;
+      if (progress >= 1) finishMixRef.current?.();
+    }, mixMs > 5000 ? 100 : 50);
 
-        isCrossfadingRef.current = false;
-        setIsCrossfading(false);
-        setAudioVersion(v => v + 1);
-      }
-    }, stepDuration);
-  }, [crossfadeDuration]);
+    finishMixRef.current = () => {
+      window.clearInterval(fadeInterval);
+      finishMixRef.current = null;
+
+      currentAudio.pause();
+      currentAudio.src = '';
+      nextAudio.volume = volumeRef.current;
+
+      // Swap refs — next audio becomes current
+      audioRef.current = nextAudio;
+      nextAudioRef.current = currentAudio;
+
+      if (Number.isFinite(nextAudio.duration)) setDuration(nextAudio.duration);
+      setCurrentTime(nextAudio.currentTime);
+      crossfadeTriggeredRef.current = false;
+      isCrossfadingRef.current = false;
+      setIsCrossfading(false);
+      setAudioVersion(v => v + 1);
+    };
+  }, [crossfadeDuration, landMix]);
 
   const forceSetSong = useCallback(async (
     song: Song,
     options?: { startTime?: number; shouldPlay?: boolean }
   ) => {
+    landMix();
     let audio = audioRef.current;
     if (!audio) {
       audio = new Audio();
@@ -488,10 +579,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setIsPlaying(false);
       return false;
     }
-  }, []);
+  }, [landMix]);
 
   const recoverRoomPlayback = useCallback(async () => {
-    if (!isRoomModeRef.current) return;
+    if (!isRoomModeRef.current || isCrossfadingRef.current) return;
     if (recoverInFlightRef.current) return;
     const song = currentSongRef.current;
     const audio = audioRef.current;
@@ -589,8 +680,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [crossfadeToSong, forceSetSong]);
 
   const togglePlay = useCallback(() => {
+    // Mid change the music is on, even if the old record has just run out: the tap means pause.
+    const midChange = isCrossfadingRef.current;
+    landMix();
     if (audioRef.current) {
-      if (audioRef.current.paused) {
+      if (audioRef.current.paused && !midChange) {
         audioRef.current.play().then(() => {
           setIsPlaying(true);
         }).catch(() => {
@@ -602,17 +696,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setIsPlaying(false);
       }
     }
-  }, []);
+  }, [landMix]);
 
   const pause = useCallback(() => {
+    landMix();
     if (audioRef.current) {
       audioRef.current.pause();
       nextAudioRef.current?.pause();
       setIsPlaying(false);
     }
-  }, []);
+  }, [landMix]);
 
   const stop = useCallback(() => {
+    landMix();
     if (isRoomModeRef.current) {
       roomRestoreRef.current = null;
       setIsRoomMode(false);
@@ -625,7 +721,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setCurrentSong(null);
     setIsPlaying(false);
     setCurrentTime(0);
-  }, []);
+  }, [landMix]);
 
   const play = useCallback(() => {
     if (audioRef.current && currentSong) {
@@ -639,11 +735,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const seekTo = useCallback((time: number) => {
     if (isRoomModeRef.current) return;
+    landMix();
     if (audioRef.current) {
       audioRef.current.currentTime = time;
       setCurrentTime(time);
     }
-  }, []);
+  }, [landMix]);
 
   const setVolume = useCallback((newVolume: number) => {
     const clamped = Math.max(0, Math.min(1, Number.isFinite(newVolume) ? newVolume : DEFAULT_VOLUME));
@@ -741,22 +838,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (key === ' ' || key === 'Spacebar') {
         event.preventDefault();
         if (isRoomModeRef.current) return;
-        if (audio.paused) {
-          audio.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
-        } else {
-          audio.pause();
-          nextAudioRef.current?.pause();
-          setIsPlaying(false);
-        }
+        togglePlay();
         return;
       }
       if (key === 'ArrowLeft' || key === 'ArrowRight') {
         if (isRoomModeRef.current) return;
         event.preventDefault();
-        const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+        landMix();
+        const el = audioRef.current ?? audio;
+        const duration = Number.isFinite(el.duration) ? el.duration : 0;
         const delta = key === 'ArrowLeft' ? -10 : 10;
-        const next = Math.max(0, duration > 0 ? Math.min(duration, audio.currentTime + delta) : audio.currentTime + delta);
-        audio.currentTime = next;
+        const next = Math.max(0, duration > 0 ? Math.min(duration, el.currentTime + delta) : el.currentTime + delta);
+        el.currentTime = next;
         setCurrentTime(next);
         return;
       }
@@ -768,7 +861,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [setVolume]);
+  }, [landMix, setVolume, togglePlay]);
 
   const fadeVolume = useCallback((from: number, to: number, durationMs: number) => {
     const audio = audioRef.current;
@@ -793,7 +886,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const advanceToNext = useCallback(() => {
+  // `auto`: the record ran to its end, so DJ $huffle's planned move plays. A tap on Next does not wait for it.
+  const advanceToNext = useCallback((auto = false) => {
     if (isRoomMode) {
       // In the Room the schedule decides. The next song starts when it is due
       // (a crossfade begins a few seconds early), never because this device's
@@ -801,7 +895,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // listeners used to drift apart and hear songs twice.
       const upcoming = roomNextRef.current;
       if (!upcoming || upcoming.song.id === currentSong?.id || upcoming.startsAtMs - Date.now() > 4000) return;
-      if (isPlaying) crossfadeToSong(upcoming.song);
+      if (isPlaying) crossfadeToSong(upcoming.song, true);
       else playSong(upcoming.song, { force: true });
       return;
     }
@@ -818,10 +912,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     let nextIndex: number;
 
     if (shuffleMode) {
-      let randomIndex: number;
-      do { randomIndex = Math.floor(Math.random() * queue.length); }
-      while (queue.length > 1 && randomIndex === currentIndex);
-      nextIndex = randomIndex;
+      // Random, but never the same artist twice running when anyone else is in the queue.
+      const others = queue.map((_, i) => i).filter((i) => i !== currentIndex);
+      const fresh = others.filter((i) => !sameArtist(currentSong, queue[i]));
+      const from = fresh.length ? fresh : others;
+      nextIndex = from.length ? from[Math.floor(Math.random() * from.length)] : currentIndex;
     } else if (currentIndex === queue.length - 1) {
       if (repeatMode === 'all') {
         nextIndex = 0;
@@ -843,9 +938,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
 
     const nextSong = queue[nextIndex];
-    if (isPlaying) crossfadeToSong(nextSong);
+    if (isPlaying) crossfadeToSong(nextSong, auto);
     else playSong(nextSong, { force: isRoomMode });
   }, [currentSong, queue, repeatMode, shuffleMode, isPlaying, crossfadeToSong, playSong, isRoomMode]);
+
+  // A planned move out of this record starts as early as the move is long.
+  useEffect(() => {
+    let lead = crossfadeThreshold;
+    if (!isRoomMode && currentSong && !shuffleMode && repeatMode !== 'one') {
+      const i = queue.findIndex((s) => s.id === currentSong.id);
+      const plan = i >= 0 && queue[i + 1] ? plannedMix(currentSong.id, queue[i + 1].id) : null;
+      if (plan) lead = Math.max(0.8, plan.seconds);
+    }
+    mixLeadRef.current = lead;
+  }, [currentSong, queue, shuffleMode, repeatMode, isRoomMode]);
 
   useEffect(() => {
     playNextRef.current = advanceToNext;
@@ -878,8 +984,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setQueue(prev => [...prev, song]);
   }, []);
 
-  const playQueue = useCallback((songs: Song[], options?: { startIndex?: number }) => {
+  const playQueue = useCallback((songs: Song[], options?: { startIndex?: number; keepOrder?: boolean }) => {
     if (songs.length === 0) return;
+    if (options?.keepOrder) setShuffleMode(false);
     const startIndex = typeof options?.startIndex === 'number' && Number.isFinite(options.startIndex)
       ? Math.max(0, Math.min(songs.length - 1, Math.floor(options.startIndex)))
       : 0;
@@ -913,6 +1020,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       if (currentSong && removedSong.id === currentSong.id) {
         if (next.length === 0) {
+          landMix();
           audioRef.current?.pause();
           nextAudioRef.current?.pause();
           setCurrentSong(null);
@@ -931,7 +1039,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       return next;
     });
-  }, [currentSong, isPlaying, crossfadeToSong, forceSetSong]);
+  }, [currentSong, isPlaying, crossfadeToSong, forceSetSong, landMix]);
 
   const reorderQueue = useCallback((fromIndex: number, toIndex: number) => {
     setQueue(prev => {
@@ -991,7 +1099,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!playing || playing.id !== song.id) {
       // The room has moved on. Right at the start of a song, fade into it the
       // way a song change always sounds; later than that, join it where it is.
-      if (isPlayingRef.current && position < 5) crossfadeToSong(song);
+      if (isPlayingRef.current && position < 5) crossfadeToSong(song, true);
       else void forceSetSong(song, { shouldPlay: isPlayingRef.current, startTime: position });
       return;
     }
@@ -1007,6 +1115,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [crossfadeToSong, forceSetSong]);
 
   const exitRoomMode = useCallback(async () => {
+    landMix();
     const previousVolume = volumeRef.current;
     const audio = audioRef.current;
     if (audio && !audio.paused && previousVolume > 0) {
@@ -1071,7 +1180,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       restoredAudio.volume = previousVolume;
       setIsPlaying(false);
     }
-  }, [fadeVolume, forceSetSong]);
+  }, [fadeVolume, forceSetSong, landMix]);
 
   const hideRoom = useCallback(() => {
     if (!isRoomModeRef.current) return;

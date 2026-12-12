@@ -2,6 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { type Artist, type Song } from '@/data/musicData';
 import { liveArtists, liveSongs } from '@/lib/liveCatalog';
 import { broadcastCountDelta } from '@/hooks/usePopularity';
+import { announceFollow } from '@/lib/followSync';
 import { songPath } from '@/lib/slugRoutes';
 
 /**
@@ -509,6 +510,7 @@ const OPS: Record<MoshaDoOp, DoOp> = {
         visibility: 'public',
       } as never);
       broadcastCountDelta('follow', { artistId: a.id, delta: 1 });
+      announceFollow({ userId: uid, artistId: a.id, following: true });
       return `You follow ${a.name} now. You hear first when they drop.`;
     },
     working: 'Following',
@@ -531,6 +533,7 @@ const OPS: Record<MoshaDoOp, DoOp> = {
       const { error } = await supabase.from('liked_artists').delete().eq('user_id', uid).eq('artist_id', a.id);
       if (error) throw new Error('That did not go through. Try again in a moment.');
       broadcastCountDelta('follow', { artistId: a.id, delta: -1 });
+      announceFollow({ userId: uid, artistId: a.id, following: false });
       return `You no longer follow ${a.name}.`;
     },
     working: 'Unfollowing',
