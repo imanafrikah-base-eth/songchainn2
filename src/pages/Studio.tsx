@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft, UploadCloud, Loader2, CheckCircle2, Wrench, Music4, Wallet, Coins, AlertCircle,
+  ArrowLeft, UploadCloud, Loader2, CheckCircle2, Wrench, Music4, Coins, AlertCircle,
   Image as ImageIcon, Globe2, Trash2, RefreshCw, CalendarClock, ListMusic,
 } from 'lucide-react';
 import {
@@ -39,7 +39,10 @@ import { useCoverLanding, type CoverStatus } from '@/hooks/useCoverLanding';
 import { ArtworkField } from '@/components/studio/ArtworkField';
 import { ReleaseTypePicker, RELEASE_TYPES, countAdvice, isCollection, releaseKindOf, typeLabel, type ReleaseType } from '@/components/studio/ReleaseType';
 import { TracklistRow } from '@/components/studio/TracklistRow';
-import { useSongCoin } from '@/hooks/useSongCoins';
+import { useSongCoin, useSongCoins } from '@/hooks/useSongCoins';
+import { useSongTokens } from '@/hooks/useSongTokens';
+import { usePayoutWallet } from '@/hooks/usePayoutWallet';
+import { ArtistPath, type TokenState } from '@/components/studio/ArtistPath';
 import { audioLoads, stoppedTrack, trackFromRow } from '@/hooks/useArtistStudio';
 import { clearDraft, clearPickerOpen, loadDraft, markPickerOpen, planRestore, saveDraft, type DraftTrack, type UploadedRow } from '@/lib/studioDraft';
 import { setAppBusy } from '@/lib/appBusy';
@@ -156,7 +159,17 @@ const Studio = () => {
     }
   }, [profile, artistName]);
 
-  const hasWallet = !!profile?.wallet_address;
+  // Where they get paid, confirmed by them. A wallet that is only connected does not count.
+  const { address: payoutAddress } = usePayoutWallet();
+  const hasWallet = !!payoutAddress;
+  const { data: songCoins } = useSongCoins();
+  const { data: songTokens } = useSongTokens();
+  const onChain = (id: string) => !!songTokens?.[id] || !!songCoins?.some((c) => c.song_id === id);
+  const tokenState: TokenState = releases.some((r) => onChain(r.id))
+    ? 'live'
+    : releases.some((r) => r.distribution === 'onchain' || r.onchain_requested_at)
+      ? 'asked'
+      : 'none';
 
   /**
    * A release in progress comes back after a reload. Android drops a page
@@ -1125,40 +1138,9 @@ const Studio = () => {
           </div>
         )}
 
-        {/* ------------------------------------------------------ wallet --- */}
+        {/* ---------------------------------- song, wallet, mark, token --- */}
 
-        {!hasWallet && live.length > 0 && (
-          <div className="mb-8 flex gap-3 rounded-2xl border border-border bg-card p-4">
-            <Wallet className="h-5 w-5 shrink-0 text-primary mt-0.5" />
-            <div>
-              <p className="text-sm font-semibold text-foreground">Your music is out. Your wallet is not connected.</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                You never need a wallet to release on SONGCHAINN. You need one to coin a track, so the earnings land somewhere that belongs to you and nobody else.
-              </p>
-              <Link to="/profile?settings=1" className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
-                <Coins className="h-4 w-4" /> Connect a wallet
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {/* --------------------------------------------------- launcher --- */}
-
-        <Link
-          to="/launch"
-          className="mb-8 flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/40"
-        >
-          <Coins className="h-5 w-5 shrink-0 text-primary" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-foreground">
-              Put something on chain
-            </span>
-            <span className="block text-sm text-muted-foreground">
-              Your own token, deployed to a wallet you choose, through the SONGCHAINN launcher.
-            </span>
-          </span>
-          <Globe2 className="h-4 w-4 shrink-0 text-muted-foreground" />
-        </Link>
+        <ArtistPath songsLive={live.length} token={tokenState} />
 
         {/* ----------------------------------------------- verification --- */}
 
@@ -1343,7 +1325,9 @@ function ReleaseCard({ release, siblings, hasWallet, artistId }: { release: Arti
   const a = release.audition;
   const tier = a?.tier;
   const hasNote = !!(a && (a.hikulu || a.nakulu || a.failures?.length || a.shortfalls?.length || a.plain));
-  const minted = coin?.mint_status === 'minted';
+  const { data: songTokens } = useSongTokens();
+  const tokenAddress = songTokens?.[release.id] ?? null;
+  const minted = coin?.mint_status === 'minted' || !!tokenAddress;
   const requested = release.distribution === 'onchain' || Boolean(release.onchain_requested_at);
   const scheduled = isScheduled(release);
   const statusKey = scheduled ? 'scheduled' : release.status;
@@ -1384,17 +1368,18 @@ function ReleaseCard({ release, siblings, hasWallet, artistId }: { release: Arti
   };
 
   /* "Take it onchain": the artist's wish is recorded on the row and lands in
-     the admin coin queue; the mint itself runs from the platform signer. */
+     Admin, Tokens, filled in and ready for the founder to review and sign. */
   const takeOnchain = async () => {
     if (!hasWallet) {
-      toast('Connect a wallet first', { description: 'The coin pays out to it. Add one in your profile, then come back.' });
+      toast('Set where you get paid first', { description: 'The token pays that wallet. It is step 2 on your road to the Main Stage.' });
+      document.getElementById('artist-path')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     setAsking(true);
     try {
       await requestOnchain(release.id);
       await queryClient.invalidateQueries({ queryKey: ['artist_releases'] });
-      toast('On its way on chain', { description: 'We mint it and message you when the coin is live.' });
+      toast('Your request is in', { description: 'The founder reviews and launches it. You get a message when it is live.' });
     } catch (err) {
       toast.error((err as Error)?.message || 'That did not go through. Try again.');
     } finally {
@@ -1497,13 +1482,22 @@ function ReleaseCard({ release, siblings, hasWallet, artistId }: { release: Arti
             <ListMusic className="h-3.5 w-3.5" /> Send it with more tracks
           </Link>
         )}
-        {minted ? (
+        {tokenAddress ? (
+          <a
+            href={`https://basescan.org/token/${tokenAddress}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20"
+          >
+            <Coins className="h-3.5 w-3.5" /> On chain, see it
+          </a>
+        ) : minted ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
             <Coins className="h-3.5 w-3.5" /> On chain
           </span>
         ) : requested ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
-            <Coins className="h-3.5 w-3.5" /> Coin on its way
+            <Coins className="h-3.5 w-3.5" /> {hasWallet ? 'Waiting for launch' : 'Needs your payout wallet'}
           </span>
         ) : release.status === 'published' ? (
           /* Releasing music is open from 13. Taking it onchain is where money

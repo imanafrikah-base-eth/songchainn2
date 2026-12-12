@@ -27,8 +27,8 @@ interface TokenRow {
   error: string | null;
   creator_wallet: string;
 }
-interface ArtistRow { artist_id: string; artist_name: string | null; wallet_address: string | null }
-interface SongRow { id: string; title: string | null; artist_id: string | null; artist_name: string | null; cover_art_url: string | null }
+interface ArtistRow { artist_id: string; artist_name: string | null; wallet_address: string | null; owner_artist_id: string | null; confirmed_at: string | null }
+interface SongRow { id: string; title: string | null; artist_id: string | null; artist_name: string | null; cover_art_url: string | null; distribution: string | null; onchain_requested_at: string | null }
 
 const LOGO = 'https://songchainn.xyz/songchainn-logo.webp';
 const IMAN_WALLET = '0xf73485a61856ab07ad57152151db3ab99df9a8ea';
@@ -55,20 +55,25 @@ export function TokensPanel() {
   const [buyerDraft, setBuyerDraft] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
 
-  const { data } = useQuery({
+  const { data, error: loadError } = useQuery({
     queryKey: ['chain-tokens-admin'],
     queryFn: async () => {
-      const [t, s, a, songs] = await Promise.all([
+      const [t, s, a, songs, coins] = await Promise.all([
         db.from('chain_tokens').select('kind, ref_id, artist_id, name, symbol, token_address, tx_hash, status, error, creator_wallet').order('launched_at'),
         db.from('chain_token_settings').select('buyer_wallet').eq('id', 1).maybeSingle(),
-        db.from('artist_wallets').select('artist_id, artist_name, wallet_address').order('artist_name'),
-        db.from('songs').select('id, title, artist_id, artist_name, cover_art_url').eq('is_published', true).order('created_at', { ascending: false }).limit(500),
+        db.from('artist_wallets').select('artist_id, artist_name, wallet_address, owner_artist_id, confirmed_at').order('artist_name'),
+        db.from('songs').select('id, title, artist_id, artist_name, cover_art_url, distribution, onchain_requested_at').eq('is_published', true).order('created_at', { ascending: false }).limit(500),
+        db.from('song_coins').select('song_id').eq('mint_status', 'minted'),
       ]);
+      const failed = [t, s, a, songs, coins].find((r) => r.error);
+      if (failed) throw failed.error;
+      // A song that already has its Zora coin never gets a second token.
+      const coined = new Set(((coins.data ?? []) as Array<{ song_id: string }>).map((c) => c.song_id));
       return {
         tokens: (t.data ?? []) as TokenRow[],
         buyer: (s.data?.buyer_wallet ?? null) as string | null,
         artists: ((a.data ?? []) as ArtistRow[]).filter((r) => r.wallet_address && /^0x[0-9a-fA-F]{40}$/.test(r.wallet_address)),
-        songs: (songs.data ?? []) as SongRow[],
+        songs: ((songs.data ?? []) as SongRow[]).filter((r) => !coined.has(r.id)),
       };
     },
   });
@@ -77,8 +82,10 @@ export function TokensPanel() {
   const artists = data?.artists ?? [];
   // A failed launch does not count: it can be launched again.
   const has = (k: ChainTokenKind, ref: string) => tokens.find((t) => t.kind === k && t.ref_id === ref && t.status !== 'failed');
+  // Payout rows are keyed by name; songs carry the artist's real id.
+  const ownerOf = (id: string) => artists.find((a) => a.artist_id === id)?.owner_artist_id ?? null;
   const songsForArtist = useMemo(
-    () => (data?.songs ?? []).filter((s) => s.artist_id === artistId && !has('song', s.id)),
+    () => (data?.songs ?? []).filter((s) => !!s.artist_id && s.artist_id === ownerOf(artistId) && !has('song', s.id)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, artistId],
   );
@@ -101,7 +108,7 @@ export function TokensPanel() {
     if (kind === 'artist' && a) {
       setName(a.artist_name ?? '');
       setSymbol(tickerFrom(a.artist_name ?? ''));
-      const pic = (data?.songs ?? []).find((s) => s.artist_id === id && s.cover_art_url?.startsWith('https://'));
+      const pic = (data?.songs ?? []).find((s) => !!s.artist_id && s.artist_id === a.owner_artist_id && s.cover_art_url?.startsWith('https://'));
       setImage(pic?.cover_art_url ?? '');
     }
   };
@@ -113,6 +120,21 @@ export function TokensPanel() {
       setSymbol(tickerFrom(s.title ?? ''));
       setImage(s.cover_art_url?.startsWith('https://') ? s.cover_art_url : '');
     }
+  };
+
+  // Songs whose artist pressed "Take it onchain", oldest first.
+  const asked = (data?.songs ?? [])
+    .filter((s) => (s.distribution === 'onchain' || s.onchain_requested_at) && !has('song', s.id))
+    .sort((a, b) => String(a.onchain_requested_at ?? '').localeCompare(String(b.onchain_requested_at ?? '')));
+  const payeeOf = (s: SongRow) => artists.find((a) => !!a.owner_artist_id && a.owner_artist_id === s.artist_id) ?? null;
+  const review = (s: SongRow) => {
+    const payee = payeeOf(s);
+    if (!payee || busy) return;
+    setKind('song');
+    setArtistId(payee.artist_id);
+    setCreator(payee.wallet_address ?? '');
+    pickSong(s.id);
+    document.getElementById('token-launch')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const refId = kind === 'platform' ? 'songchainn' : kind === 'artist' ? artistId : songId;
@@ -208,6 +230,42 @@ export function TokensPanel() {
         </p>
       </div>
 
+      {loadError && <p className="text-sm text-destructive">Could not load the tokens. Refresh before launching anything.</p>}
+
+      <section className="rounded-xl border border-border p-4 space-y-3">
+        <div>
+          <h3 className="font-medium text-foreground">Asked for a song token ({asked.length})</h3>
+          <p className="text-sm text-muted-foreground">Review fills in the form below. Nothing launches until you sign.</p>
+        </div>
+        {asked.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nobody is waiting.</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {asked.map((s) => {
+              const payee = payeeOf(s);
+              return (
+                <li key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">{s.title || 'Untitled'}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {s.artist_name || 'Unknown'}, {payee?.wallet_address
+                        ? <>pays <span className="font-mono">{short(payee.wallet_address)}</span>{payee.confirmed_at ? ', confirmed by the artist' : ', set by you'}</>
+                        : 'waiting for the artist to set a payout wallet'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => review(s)}
+                    disabled={!payee || !!busy}
+                    className="min-h-10 shrink-0 rounded-lg bg-secondary px-3 py-2 text-sm font-medium text-foreground disabled:opacity-50"
+                  >Review</button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       <FeesClaim owners={feeOwners} />
 
       <section className="rounded-xl border border-border p-4 space-y-2">
@@ -222,7 +280,7 @@ export function TokensPanel() {
         </div>
       </section>
 
-      <section className="rounded-xl border border-border p-4 space-y-4">
+      <section id="token-launch" className="scroll-mt-24 rounded-xl border border-border p-4 space-y-4">
         <div className="flex flex-wrap gap-2">
           <Pick k="platform" label="$SONGCHAINN" />
           <Pick k="artist" label="Artist token" />

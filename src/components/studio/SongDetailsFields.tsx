@@ -329,7 +329,7 @@ export function DistributionChoice({
       </div>
       {value === 'onchain' && !hasWallet && (
         <p className="mt-2 text-xs text-amber-500">
-          Connect a wallet in your profile first. The coin pays out to it, so without one there is nowhere for the money to go.
+          Your song can go out now. The token waits until you set where you get paid, in your Studio.
         </p>
       )}
     </div>
