@@ -25,7 +25,7 @@ const LICENCE =
 const slugOf = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 // "IMan Afrikah ft Santana" lives under iman-afrikah, as the app and share cards do.
-const leadArtist = (a: string) => a.split(/\s+(?:ft\.?|feat\.?|x)\s+/i)[0];
+const leadArtist = (a: string) => a.split(/\s+(?:ft\.?|feat\.?|x|&)\s+/i)[0];
 const RENAMED: Record<string, string> = { "7roo7h-based": "7roo7h" };
 
 function esc(str: string): string {
@@ -275,7 +275,10 @@ export default async function handler(req: any, res: any) {
   }
 
   if (mode === "embed") {
-    const hit = feed.find((s) => s.artist_slug === artist && s.song_slug === song);
+    // Players shared before "&" meant a collab used the whole name; they keep working.
+    const hit =
+      feed.find((s) => s.artist_slug === artist && s.song_slug === song) ??
+      feed.find((s) => slugOf(s.artist) === artist && s.song_slug === song);
     if (!hit) {
       res.statusCode = 404;
       res.setHeader("Content-Type", "text/plain; charset=utf-8");

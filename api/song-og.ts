@@ -339,7 +339,7 @@ const slugOf = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 // "IMan Afrikah ft Santana" and "IMAN AFRIKAH x RVSSIAN" live under iman-afrikah.
-const leadArtist = (a: string) => a.split(/\s+(?:ft\.?|feat\.?|x)\s+/i)[0];
+const leadArtist = (a: string) => a.split(/\s+(?:ft\.?|feat\.?|x|&)\s+/i)[0];
 
 // A title an artist used twice carries the song id on the end, the way the
 // app writes it (src/lib/slugRoutes.ts). The first one keeps the plain name.
@@ -394,7 +394,7 @@ export default async function handler(req: any, res: any) {
           .eq("is_published", true)
           .not("artist_id", "is", null);
         const hit = ((data ?? []) as Array<{ id: string; title: string | null; artist_name: string | null }>).find(
-          (s) => s.title && s.artist_name && slugOf(s.artist_name) === artistSlug && slugOf(s.title) === songSlug
+          (s) => s.title && s.artist_name && (slugOf(leadArtist(s.artist_name)) === artistSlug || slugOf(s.artist_name) === artistSlug) && slugOf(s.title) === songSlug
         );
         if (hit) id = hit.id;
       } catch {
