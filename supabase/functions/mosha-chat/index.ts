@@ -595,6 +595,8 @@ const DO_OP_LIST = [
   "manage_my_career",
   "set_career_goal",
   "stop_managing_my_career",
+  "request_song_token",
+  "request_artist_coin",
 ] as const;
 type DoOp = (typeof DO_OP_LIST)[number];
 const DO_OPS = new Set<string>(DO_OP_LIST);
