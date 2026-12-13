@@ -31,6 +31,7 @@
 // because that is the path that accepts inline audio.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 const HIKULU_USER_ID = "b0b00000-0000-4000-a000-000000000001";
 const NAKULU_USER_ID = "b0b00000-0000-4000-a000-000000000002";
@@ -182,11 +183,28 @@ async function getGeminiKey(db: ReturnType<typeof admin>): Promise<string | null
   return cachedGeminiKey;
 }
 
+// The platform kills a request at 150 seconds, and a killed request runs no
+// cleanup: on 13 Dec 2026 a Gemini call hung, the verdict was cut off, and the
+// battle kept its lock with no winner. Every model call now has its own limit,
+// and the whole request stops trying new models well before the platform does.
+const MODEL_CALL_MS = 40_000;
+const REQUEST_BUDGET_MS = 115_000;
+// Each request carries its own deadline, so two requests in one worker never share one.
+const requestDeadline = new AsyncLocalStorage<number>();
+
+/** The time a model call may still take: its own limit, or what is left of the request. */
+function callTimeout(): AbortSignal {
+  const left = (requestDeadline.getStore() ?? Date.now() + REQUEST_BUDGET_MS) - Date.now();
+  if (left < 5_000) throw new Error("OUT_OF_TIME");
+  return AbortSignal.timeout(Math.min(MODEL_CALL_MS, left));
+}
+
 async function askLlm(db: ReturnType<typeof admin>, system: string, user: string, maxTokens: number): Promise<string> {
   const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (anthropicKey) {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
+      signal: callTimeout(),
       headers: {
         "x-api-key": anthropicKey,
         "anthropic-version": "2023-06-01",
@@ -226,10 +244,18 @@ async function askLlm(db: ReturnType<typeof admin>, system: string, user: string
     for (const model of models) {
       for (let attempt = 0; attempt < 2; attempt++) {
         if (attempt > 0) await new Promise((r) => setTimeout(r, 2000));
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-          { method: "POST", headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" }, body },
-        );
+        let res: Response;
+        try {
+          res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+            { method: "POST", headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" }, body, signal: callTimeout() },
+          );
+        } catch (err) {
+          // A hung model is skipped like an overloaded one; running out of time ends the walk.
+          if (String(err).includes("OUT_OF_TIME")) throw err;
+          lastError = `Gemini ${model} timed out`;
+          break;
+        }
         if (res.ok) {
           const data = await res.json();
           return data.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
@@ -245,6 +271,7 @@ async function askLlm(db: ReturnType<typeof admin>, system: string, user: string
   if (lovableKey) {
     const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
+      signal: callTimeout(),
       headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
@@ -333,7 +360,7 @@ async function fetchAudioExcerpt(url: string): Promise<{ data: string; mime: str
   const mime = mimeForUrl(url);
   if (!mime) return null;
   try {
-    const res = await fetch(url, { headers: { Range: `bytes=0-${LISTEN_BYTES - 1}` } });
+    const res = await fetch(url, { headers: { Range: `bytes=0-${LISTEN_BYTES - 1}` }, signal: AbortSignal.timeout(20_000) });
     if (!res.ok && res.status !== 206) return null;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.length < 4096) return null;
@@ -379,10 +406,17 @@ async function askGeminiWithAudio(
   });
   let lastError = "";
   for (const model of [...new Set(models)]) {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      { method: "POST", headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" }, body },
-    );
+    let res: Response;
+    try {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        { method: "POST", headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" }, body, signal: callTimeout() },
+      );
+    } catch (err) {
+      if (String(err).includes("OUT_OF_TIME")) throw err;
+      lastError = `Gemini audio ${model} timed out`;
+      continue;
+    }
     if (res.ok) {
       const data = await res.json();
       return data.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
@@ -703,6 +737,8 @@ async function summonCouncil(
   return results.filter(Boolean) as Array<{ key: JudgeKey; name: string; card: JudgeCard }>;
 }
 
+const VERDICT_LOCK_STALE_MS = 180_000;
+
 async function handleVerdict(db: ReturnType<typeof admin>, battle: BattleRow) {
   if (battle.status !== "ended") return json({ error: "Battle has not ended yet" }, 400);
   if (battle.hikulu_verdict) {
@@ -710,11 +746,15 @@ async function handleVerdict(db: ReturnType<typeof admin>, battle: BattleRow) {
   }
 
   // Claim lock so concurrent callers (host + results page) generate only once.
+  // A request lives at most 150 seconds, so a lock older than that with no
+  // verdict was left by a killed request and is taken over, never kept forever.
+  const staleBefore = new Date(Date.now() - VERDICT_LOCK_STALE_MS).toISOString();
   const { data: claimed } = await db
     .from("battles")
     .update({ hikulu_verdict_at: new Date().toISOString() })
     .eq("id", battle.id)
-    .is("hikulu_verdict_at", null)
+    .is("hikulu_verdict", null)
+    .or(`hikulu_verdict_at.is.null,hikulu_verdict_at.lt.${staleBefore}`)
     .select("id");
   if (!claimed?.length) return json({ ok: true, pending: true }, 202);
 
@@ -973,7 +1013,10 @@ async function handleAudition(db: ReturnType<typeof admin>, body: Record<string,
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  return await requestDeadline.run(Date.now() + REQUEST_BUDGET_MS, () => serve(req));
+});
 
+async function serve(req: Request): Promise<Response> {
   try {
     const body = await req.json().catch(() => ({}));
     const { action, battleId } = body as { action?: string; battleId?: string };
@@ -1009,4 +1052,4 @@ Deno.serve(async (req) => {
     }
     return json({ error: "$HIKULU lost his train of thought. Try again." }, 500);
   }
-});
+}
