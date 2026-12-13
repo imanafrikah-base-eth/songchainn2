@@ -7,6 +7,7 @@
 //   /feed/artists.json               every artist's profile         (JSON)
 //   /feed/signal.json                what is going on right now: today's top 10 and the latest moments (JSON)
 //   /embed/<artist-slug>/<song-slug> a one-song player page, safe to put in an iframe
+//                                    (?autoplay=1 starts the song; the iframe needs allow="autoplay")
 //
 // Licence (IMan, 10 Dec): anyone streaming SONGCHAINN music in their own system must hold
 // at least LICENCE_MIN_TOKENS of that song's coin. The feed states the rule; the player does
@@ -209,7 +210,7 @@ async function loadFeed(): Promise<FeedSong[] | null> {
   );
 }
 
-function player(s: FeedSong): string {
+function player(s: FeedSong, autoplay = false): string {
   const art = s.artwork || LOGO;
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -232,7 +233,7 @@ audio{width:100%;height:36px}
 <div class="m">
 <div class="t">${esc(s.title)}</div>
 <div class="r">${esc(s.artist)}</div>
-<audio controls preload="none" src="${esc(s.audio_url)}"></audio>
+<audio controls${autoplay ? " autoplay" : ""} preload="none" src="${esc(s.audio_url)}"></audio>
 <a class="l" href="${esc(s.page_url)}" target="_blank" rel="noopener">Listen on SONGCHAINN</a>
 </div></div></body></html>`;
 }
@@ -290,7 +291,7 @@ export default async function handler(req: any, res: any) {
     // Made to sit in other sites' iframes.
     res.setHeader("Content-Security-Policy", "frame-ancestors *");
     res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
-    res.end(player(hit));
+    res.end(player(hit, req.query?.autoplay === "1"));
     return;
   }
 
