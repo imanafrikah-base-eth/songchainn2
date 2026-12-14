@@ -8,11 +8,15 @@
 //   /feed/signal.json                what is going on right now: today's top 10 and the latest moments (JSON)
 //   /embed/<artist-slug>/<song-slug> a one-song player page, safe to put in an iframe
 //                                    (?autoplay=1 starts the song; the iframe needs allow="autoplay")
+//   POST /feed/play                  a song was listened to outside the app: counts one stream.
+//                                    {"song":"<id from the feed>","player":"<your player>"} after 30 seconds heard.
+//                                    Every player of SONGCHAINN music reports here (IMan, 14 Dec).
 //
 // Licence (IMan, 10 Dec): anyone streaming SONGCHAINN music in their own system must hold
 // at least LICENCE_MIN_TOKENS of that song's coin. The feed states the rule; the player does
 // not check wallets yet, because song coins are not live yet and a wallet proof is needed.
 
+import { createHash } from "node:crypto";
 import { FOUNDING_BIOS } from "./_founding-bios.js";
 
 const SITE = "https://songchainn.xyz";
@@ -22,6 +26,18 @@ const LOGO = `${SITE}/songchainn-logo.webp`;
 export const LICENCE_MIN_TOKENS = 10_000;
 const LICENCE =
   "Streaming SONGCHAINN music outside songchainn.xyz requires holding at least 10,000 tokens of that song's coin. Credit the artist and link back to the song on songchainn.xyz.";
+
+// A listen is 30 seconds heard, the same bar as the app (PLAY_THRESHOLD_SECONDS).
+const PLAY_SECONDS = 30;
+const PLAY_REPORT = {
+  url: "https://www.songchainn.xyz/feed/play",
+  method: "POST",
+  after_seconds_heard: PLAY_SECONDS,
+  body: { song: "the song's id", player: "your player's name" },
+  rule: "Every play of a SONGCHAINN song counts as a stream wherever it happens. Report each one once. A song played to a room or a stream is one play. The embed player already reports its own.",
+};
+// Players artists see by name on their activity board. Anything else shows as "other player".
+const PLAYERS = new Set(["sparkz", "dj zao", "mixz local", "lwimbo", "embed"]);
 
 const slugOf = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -210,6 +226,75 @@ async function loadFeed(): Promise<FeedSong[] | null> {
   );
 }
 
+// One listen outside the app, one row, the same row the app writes. The row's id is made from who,
+// what and when, so a retry, a double tap or a reload inside the same 30 seconds lands on the same
+// row and counts once. No listener account is attached, so it never pays points.
+async function recordPlay(req: any): Promise<[number, object]> {
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
+  if (!url || !key) return [503, { ok: false, error: "Plays cannot be recorded right now. Try again shortly." }];
+
+  // Browsers send this as text/plain, which needs no preflight.
+  let body: any;
+  try {
+    body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+  } catch {
+    body = null;
+  }
+  const song = String(body?.song ?? "").replace(/^songchainn:/, "");
+  if (!/^[\w.:-]{1,100}$/.test(song)) return [400, { ok: false, error: "Send the song's id as \"song\"." }];
+  const found = await rest<{ id: string }>(`songs?select=id&is_published=eq.true&id=eq.${encodeURIComponent(song)}`);
+  if (!found) return [503, { ok: false, error: "The catalogue could not be read. Try again shortly." }];
+  if (!found.length) return [404, { ok: false, error: "No song with that id on SONGCHAINN." }];
+
+  // A player that was offline sends the time it was heard, up to a week back.
+  const now = Date.now();
+  const said = Number(body.at);
+  const at = said > now - 7 * 86_400_000 && said < now ? said : now;
+  const said_player = String(body.player ?? "").trim().toLowerCase();
+  const who = `${req.headers["x-forwarded-for"] ?? ""}|${req.headers["user-agent"] ?? ""}`;
+  const h = createHash("sha256").update(`${who}|${song}|${Math.floor(at / (PLAY_SECONDS * 1000))}`).digest("hex");
+  const place = (name: string) => {
+    const v = req.headers[name];
+    if (typeof v !== "string" || !v) return null;
+    try { return decodeURIComponent(v).slice(0, 80); } catch { return v.slice(0, 80); }
+  };
+  try {
+    const r = await fetch(`${url}/rest/v1/song_analytics`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        id: `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`,
+        event_type: "play",
+        song_id: song,
+        source: PLAYERS.has(said_player) ? said_player : "other player",
+        city: place("x-vercel-ip-city"),
+        country: place("x-vercel-ip-country"),
+        created_at: new Date(at).toISOString(),
+      }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (r.status === 409) return [200, { ok: true, counted: false }];
+    if (!r.ok) return [503, { ok: false, error: "The play was not recorded. Try again shortly." }];
+    return [200, { ok: true, counted: true }];
+  } catch {
+    return [503, { ok: false, error: "The play was not recorded. Try again shortly." }];
+  }
+}
+
+// Runs inside the embed page. Adds up seconds really heard, so skipping ahead does not count.
+const EMBED_COUNTER = `(function(){
+var a=document.querySelector("audio"),heard=0,at=0,wall=0,done=false,from="embed";
+try{if(/(^|\\.)trysparkz\\.com$/.test(new URL(document.referrer).hostname))from="sparkz"}catch(e){}
+function send(n,when){fetch("/feed/play",{method:"POST",keepalive:true,body:JSON.stringify({song:a.dataset.song,player:from,at:when})})
+.then(function(r){if(r.status>=500)throw 0}).catch(function(){if(n<5)setTimeout(function(){send(n+1,when)},5000*n)})}
+a.addEventListener("timeupdate",function(){var t=a.currentTime,w=Date.now(),d=t-at;
+if(d>0&&d<=(w-wall)/1000*a.playbackRate+0.5)heard+=d;at=t;wall=w;
+if(!done&&heard>=${PLAY_SECONDS}){done=true;send(1,w)}});
+a.addEventListener("play",function(){wall=Date.now();at=a.currentTime});
+a.addEventListener("ended",function(){heard=0;done=false});
+})()`;
+
 function player(s: FeedSong, autoplay = false): string {
   const art = s.artwork || LOGO;
   return `<!DOCTYPE html>
@@ -233,13 +318,31 @@ audio{width:100%;height:36px}
 <div class="m">
 <div class="t">${esc(s.title)}</div>
 <div class="r">${esc(s.artist)}</div>
-<audio controls${autoplay ? " autoplay" : ""} preload="none" src="${esc(s.audio_url)}"></audio>
+<audio controls${autoplay ? " autoplay" : ""} preload="none" data-song="${esc(s.id)}" src="${esc(s.audio_url)}"></audio>
 <a class="l" href="${esc(s.page_url)}" target="_blank" rel="noopener">Listen on SONGCHAINN</a>
-</div></div></body></html>`;
+</div></div><script>${EMBED_COUNTER}</script></body></html>`;
 }
 
 export default async function handler(req: any, res: any) {
   const mode = String(req.query?.mode || "feed");
+
+  if (mode === "play") {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Cache-Control", "no-store");
+    if (req.method === "OPTIONS") {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+    const [status, answer] = req.method === "POST" ? await recordPlay(req) : [req.method === "GET" ? 200 : 405, PLAY_REPORT];
+    res.statusCode = status as number;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.end(JSON.stringify(answer));
+    return;
+  }
+
   const rawArtist = slugOf(String(req.query?.artist || ""));
   const artist = RENAMED[rawArtist] || rawArtist;
   const song = slugOf(String(req.query?.song || ""));
@@ -311,6 +414,7 @@ export default async function handler(req: any, res: any) {
       source: "SONGCHAINN",
       site: SITE,
       licence: LICENCE,
+      report_plays: PLAY_REPORT,
       count: songs.length,
       ...(artist ? { artist: artists?.find((a) => a.slug === artist) ?? null } : {}),
       songs,

@@ -339,6 +339,10 @@
       "destination": "/api/nft-meta?id=:id"
     },
     {
+      "source": "/feed/play",
+      "destination": "/api/feed?mode=play"
+    },
+    {
       "source": "/feed.json",
       "destination": "/api/feed"
     },
