@@ -9,7 +9,7 @@ import { cn, compactCount } from '@/lib/utils';
 import { thumb } from '@/lib/img';
 import { ScrollRail } from '@/components/ScrollRail';
 import { NowPlayingBars } from '@/components/NowPlayingBars';
-import { useRankedArtists, useTodayHotSongs } from '@/hooks/usePopularity';
+import { useRankedArtists, useTodayHotSongs, useWeeklyTopSongs } from '@/hooks/usePopularity';
 import { usePublishedCatalog } from '@/hooks/usePublishedCatalog';
 import { catalogEarnedPlacement, earnedPlacement, indexSongs } from '@/lib/placement';
 import { useAuth } from '@/context/AuthContext';
@@ -198,6 +198,9 @@ export default function Home() {
   );
   const { audienceProfile, refreshProfile, user } = useAuth();
   const { data: todayHotSongs = [], isPlaceholderData: hotStillComing } = useTodayHotSongs(10);
+  // Twice what is shown, because the front store filter comes off the top.
+  const { data: weeklyTopSongs, isLoading: weeklyLoading, isError: weeklyFailed } = useWeeklyTopSongs(20);
+  const [chartView, setChartView] = useState<'today' | 'week'>('today');
   const { playlists, createPlaylist, addSongsToPlaylist, likedArtists } = useAudienceInteractions();
   const { toast } = useToast();
   const { createPost } = useSocial();
@@ -279,6 +282,25 @@ export default function Home() {
     () => todayHotSongs.filter(({ song }) => earnedPlacement(song) && songOnFront(song)),
     [todayHotSongs, songOnFront],
   );
+  // One chart, two clocks: today's count since midnight, or the last seven days.
+  const isWeekly = chartView === 'week';
+  const chartSongs = useMemo(
+    () =>
+      isWeekly
+        ? weeklyTopSongs
+            .filter(({ song }) => earnedPlacement(song) && songOnFront(song))
+            .slice(0, 10)
+            .map(({ song, playsWeek }) => ({ song, count: playsWeek }))
+        : hotTodaySongs.map(({ song, playsToday }) => ({ song, count: playsToday })),
+    [isWeekly, weeklyTopSongs, hotTodaySongs, songOnFront],
+  );
+  const chartEmptyLine = !isWeekly
+    ? 'No streams yet today. Press play on anything and it starts the chart.'
+    : weeklyLoading
+      ? 'Loading the weekly chart.'
+      : weeklyFailed
+        ? 'The weekly chart is not loading right now. Try again in a moment.'
+        : 'No streams in the last seven days yet.';
   // The page opens on one record at size rather than on copy about the app.
   // Newest release first, then whatever is hottest, then anything at all: Home
   // must never open on an empty frame.
@@ -380,10 +402,10 @@ export default function Home() {
   // number one, which reads as a flash.
   const heroFeature = useSettledHero(heroPick, !hotStillComing && !catalogLoading);
 
-  const handlePlayAllHotToday = useCallback(() => {
-    const queueSongs = hotTodaySongs.map((entry) => entry.song);
+  const handlePlayChart = useCallback(() => {
+    const queueSongs = chartSongs.map((entry) => entry.song);
     if (queueSongs.length) playQueue(queueSongs);
-  }, [playQueue, hotTodaySongs]);
+  }, [playQueue, chartSongs]);
 
   const handlePlayHero = useCallback(() => {
     if (!heroFeature) return;
@@ -601,44 +623,63 @@ export default function Home() {
         )}
 
         <div className="space-y-8 sm:space-y-12">
-          {/* Hot Today: the ten records played most since midnight, numbered
-              like a chart, with today's count beside each one. */}
+          {/* The chart, numbered, with the count that ranked each song beside it.
+              Hot Today counts since midnight; the Weekly Chart counts the last
+              seven days and is the list Sparkz ranks on too. */}
           <section aria-labelledby="hot-today-heading">
             <div className="mb-3 sm:mb-4 flex items-end justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <Flame className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
                   <h2 id="hot-today-heading" className="font-heading text-xl sm:text-2xl font-semibold text-foreground">
-                    Hot Today
+                    {isWeekly ? 'Weekly Chart' : 'Hot Today'}
                   </h2>
-                  <Hint label="What Hot Today means">
-                    The songs played most across SONGCHAINN since midnight. It starts empty
-                    every night and fills through the day, so a record released this morning
-                    can be number one by evening.
+                  <Hint label={isWeekly ? 'What the Weekly Chart means' : 'What Hot Today means'}>
+                    {isWeekly
+                      ? 'The songs played most across SONGCHAINN in the last seven days. The order is set every midnight and holds all day, so today counts from tomorrow.'
+                      : 'The songs played most across SONGCHAINN since midnight. It starts empty every night and fills through the day, so a record released this morning can be number one by evening.'}
                   </Hint>
                 </div>
                 <p className="mt-1 flex items-center gap-1.5 text-xs sm:text-sm text-muted-foreground">
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60 motion-reduce:hidden" />
-                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
-                  </span>
-                  Top 10, counting live since midnight
+                  {!isWeekly && (
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60 motion-reduce:hidden" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
+                    </span>
+                  )}
+                  {isWeekly ? 'Top 10 of the last seven days' : 'Top 10, counting live since midnight'}
                 </p>
               </div>
-              {hotTodaySongs.length > 0 && (
-                <Button size="sm" className="h-10 flex-shrink-0 rounded-full px-4 text-xs" onClick={handlePlayAllHotToday}>
+              {chartSongs.length > 0 && (
+                <Button size="sm" className="h-10 flex-shrink-0 rounded-full px-4 text-xs" onClick={handlePlayChart}>
                   <Play className="mr-1.5 h-3.5 w-3.5 fill-current" />
                   Play all
                 </Button>
               )}
             </div>
-            {hotTodaySongs.length === 0 ? (
+            <div role="group" aria-label="Chart period" className="mb-3 inline-flex rounded-full border border-border p-1">
+              {([['today', 'Today'], ['week', 'This week']] as const).map(([view, label]) => (
+                <button
+                  key={view}
+                  type="button"
+                  aria-pressed={chartView === view}
+                  onClick={() => setChartView(view)}
+                  className={cn(
+                    'min-h-10 rounded-full px-4 text-xs font-medium transition-colors',
+                    chartView === view ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {chartSongs.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground">
-                No streams yet today. Press play on anything and it starts the chart.
+                {chartEmptyLine}
               </p>
             ) : (
-              <ol className={cn('grid gap-x-6 gap-y-1', hotTodaySongs.length > 5 && 'lg:grid-cols-2 lg:grid-flow-col lg:grid-rows-[repeat(5,auto)]')}>
-                {hotTodaySongs.map(({ song, playsToday }, index) => {
+              <ol className={cn('grid gap-x-6 gap-y-1', chartSongs.length > 5 && 'lg:grid-cols-2 lg:grid-flow-col lg:grid-rows-[repeat(5,auto)]')}>
+                {chartSongs.map(({ song, count }, index) => {
                   const isOn = playerState?.currentSong?.id === song.id;
                   return (
                     <li key={song.id} className="flex items-center gap-1 sm:gap-2">
@@ -651,8 +692,8 @@ export default function Home() {
                         >
                           {index + 1}
                         </span>
-                        <span className="mt-1 text-[9px] sm:text-[10px] tabular-nums text-muted-foreground" title={`${playsToday} plays today`}>
-                          {compactCount(playsToday)} today
+                        <span className="mt-1 text-[9px] sm:text-[10px] tabular-nums text-muted-foreground" title={`${count} ${count === 1 ? 'play' : 'plays'} ${isWeekly ? 'in the last seven days' : 'today'}`}>
+                          {compactCount(count)} {!isWeekly ? 'today' : count === 1 ? 'play' : 'plays'}
                         </span>
                       </div>
                       <div className="min-w-0 flex-1">

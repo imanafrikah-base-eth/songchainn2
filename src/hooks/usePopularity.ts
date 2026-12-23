@@ -431,6 +431,55 @@ export function useTodayHotSongs(limit = 10) {
   };
 }
 
+export interface WeeklyTopSong {
+  song: Song;
+  /** Streams in the seven days the chart ranks on. */
+  playsWeek: number;
+}
+
+/**
+ * The Weekly Chart: most played in the seven days that ended at the last
+ * midnight CAT, so the order holds still all day and changes at midnight.
+ *
+ * Sparkz ranks on the same daily_top_songs (through /feed/signal.json). The
+ * database's order is kept as it comes, ties included. That function pads a
+ * quiet week with songs nobody played; those are left off, because a chart
+ * place has to be earned.
+ */
+export function useWeeklyTopSongs(limit = 10) {
+  const todayCat = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const { songs } = useMergedCatalog();
+  // Read more than is shown, so a song this device has not loaded yet cannot
+  // leave the list short.
+  const readLimit = Math.max(limit * 3, 30);
+
+  const query = useQuery({
+    queryKey: ['weekly-top-songs', readLimit, todayCat],
+    queryFn: async (): Promise<{ songId: string; playsWeek: number }[]> => {
+      const { data, error } = await (supabase as any).rpc('daily_top_songs', { p_limit: readLimit });
+      if (error) throw error;
+      return ((data as any[]) || [])
+        .map((row) => ({ songId: String(row.song_id), playsWeek: Number(row.plays_week) || 0 }))
+        .filter((row) => row.playsWeek > 0);
+    },
+    staleTime: HOT_TODAY_REFRESH_MS,
+    refetchInterval: HOT_TODAY_REFRESH_MS,
+    placeholderData: keepPreviousData,
+  });
+
+  const data = useMemo(() => {
+    const byId = new Map(songs.map((s) => [String(s.id), s]));
+    return (query.data ?? [])
+      .flatMap(({ songId, playsWeek }): WeeklyTopSong[] => {
+        const song = byId.get(songId);
+        return song ? [{ song, playsWeek }] : [];
+      })
+      .slice(0, limit);
+  }, [query.data, songs, limit]);
+
+  return { data, isLoading: query.isLoading, isError: query.isError };
+}
+
 export function usePulseCounts() {
   return useQuery({
     queryKey: ['pulse-counts'],
