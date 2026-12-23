@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react';
+import { NavRail } from '@/components/NavRail';
 import { ArtistName } from '@/components/ArtistName';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -711,6 +712,10 @@ export default function Social() {
           </div>
         </div>
       </div>
+
+      {/* This page fills the screen and has no top bar, so the side menu runs
+          its full height. Without it a desktop had no way out of the feed. */}
+      <NavRail fullHeight />
 
       {/* ── Post composer sheet ── */}
       <AnimatePresence>

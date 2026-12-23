@@ -20,7 +20,39 @@
 }
 /* Bottom chrome clearance: tab bar (64px) + 8px buffer + home indicator */
 .pb-chrome {
-  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(4.5rem + var(--player-gap, 0px) + env(safe-area-inset-bottom, 0px));
+}
+/* The progress line belongs to the card, so the card's corners clip it. */
+.player-surface {
+  position: relative;
+  overflow: hidden;
+}
+/* On a phone or tablet the mini player stands on the bottom menu instead of
+   replacing it. --player-gap is the height it adds, and anything that has to
+   clear both reads it. */
+@media (max-width: 1023px) {
+  body[data-dock='on'][data-player='on'] {
+    --player-gap: 7.5rem;
+  }
+  body[data-dock='on'] .player-bar {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: calc(4.625rem + env(safe-area-inset-bottom, 0px));
+    margin: 0 auto;
+    max-width: 28rem;
+  }
+  body[data-dock='on'] .player-surface {
+    padding-bottom: 0;
+    border: 1px solid hsl(var(--border));
+    border-radius: 1rem;
+  }
+  body[data-dock='on'] .player-extras {
+    display: none;
+  }
+  /* Mo$ha's panel opens above the bottom menu at every one of these widths. */
+  body[data-dock='on'] .agent-dock {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 /* Consistent page gutter — 16px on all screens, matches iOS HIG */
 .page-x {
@@ -977,6 +1009,17 @@ body[data-feed-open='true'] .agent-tab-button {
 
 .agent-tab {
   transition: opacity 180ms ease, transform 180ms ease;
+}
+
+/* On a desktop the player card sits in the bottom right corner, so Mo$ha's tab
+   parks above it instead of across its edge. An open menu gets the corner too. */
+@media (min-width: 1024px) {
+  body[data-player='on'] .agent-tab {
+    bottom: 11rem;
+  }
+}
+body[data-menu-open='true'] .agent-tab {
+  display: none;
 }
 
 /* Where the dock is on screen, Mo$ha lives IN it (30 Nov 2026). A tab floating

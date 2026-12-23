@@ -15,9 +15,7 @@ import { prefersLessMotion } from '@/lib/liteMode';
  * stays out of the way until it is wanted: nothing appears until you are well
  * past the first screen and heading down.
  *
- * WHERE IT LIVES. Globally, beside the tab bar rather than inside it, because
- * BottomTabBar returns null the moment a song is playing and that is exactly
- * when a page is longest. It parks above the bar and above the safe area, and
+ * WHERE IT LIVES. Globally, beside the tab bar rather than inside it. It parks above the bar and above the safe area, and
  * steps aside for the drawer and for Mo$ha's tab on the right edge.
  *
  * The feed is left out on purpose: it scrolls its own snap container, not the
@@ -120,10 +118,9 @@ export function BackToTop() {
       onClick={toTop}
       aria-label={`Back to the top. You are ${Math.round(progress * 100)}% down this page.`}
       className="fixed right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-lg backdrop-blur transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 lg:right-6"
-      /* Clears the tab bar by 20px, and the mini player too. The player takes
-         the bar's place when a song is on and stands a little taller, which
-         left barely three pixels between them at the old 4.75rem. */
-      style={{ bottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))' }}
+      /* Clears the tab bar by 20px, and the mini player too, which stands
+         on top of the bar when a song is on (--player-gap, index.css). */
+      style={{ bottom: 'calc(6rem + var(--player-gap, 0px) + env(safe-area-inset-bottom, 0px))' }}
     >
       <svg className="pointer-events-none absolute inset-0 h-12 w-12 -rotate-90" viewBox="0 0 48 48" aria-hidden="true">
         <circle

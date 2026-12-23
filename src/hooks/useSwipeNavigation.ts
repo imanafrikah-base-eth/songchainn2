@@ -12,6 +12,11 @@ export function useSwipeNavigation(threshold = 100, velocityThreshold = 0.3) {
   const swipeState = useRef<SwipeState | null>(null);
 
   const handleTouchStart = useCallback((e: TouchEvent) => {
+    // Sliding a row of songs sideways is scrolling, not going back a page.
+    swipeState.current = null;
+    for (let el = e.target as Element | null; el && el !== document.body; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+    }
     const touch = e.touches[0];
     swipeState.current = {
       startX: touch.clientX,

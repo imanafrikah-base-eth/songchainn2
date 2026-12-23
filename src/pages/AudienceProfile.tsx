@@ -301,6 +301,7 @@ export default function AudienceProfile() {
   if (loading) {
     return (
       <div className="min-h-screen bg-background">
+        <Navigation />
         <div className="h-48 bg-gradient-to-b from-primary/20 to-background" />
         <div className="max-w-2xl mx-auto px-4 -mt-16">
           <Skeleton className="w-32 h-32 rounded-full mx-auto" />
@@ -309,27 +310,28 @@ export default function AudienceProfile() {
             <Skeleton className="h-4 w-60 mx-auto" />
           </div>
         </div>
-        <Navigation />
       </div>
     );
   }
 
   if (!profile) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
+      <div className="min-h-screen bg-background">
+        <Navigation />
+        <div className="px-4 py-24 text-center lg:pl-20">
           <Users className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
           <h2 className="text-xl font-bold mb-2">Profile not found</h2>
           <p className="text-muted-foreground mb-4">This user doesn't exist or hasn't completed their profile.</p>
           <Button onClick={() => navigate(-1)}>Go Back</Button>
         </div>
-        <Navigation />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background lg:pl-20">
+    <div className="min-h-screen bg-background">
+      <Navigation />
+      <div className="lg:pl-20">
       <div className="relative h-48 md:h-64">
         {profile.cover_photo_url ? (
           <img
@@ -612,7 +614,7 @@ export default function AudienceProfile() {
         <FollowListSheet userId={userId} mode={followList} onClose={() => setFollowList(null)} />
       )}
 
-      <Navigation />
+      </div>
     </div>
   );
 }

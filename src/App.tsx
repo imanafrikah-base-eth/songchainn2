@@ -7,13 +7,14 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, matchPath } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType, useNavigate, matchPath } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PlayerProvider } from "@/context/PlayerContext";
 import { EngagementProvider } from "@/context/EngagementContext";
 import { OfflineQueueProvider } from "@/hooks/useOfflineQueue";
 import { BottomTabBar } from "@/components/BottomTabBar";
+import { PoweredByZao } from "@/components/PoweredByZao";
 import { BackToTop } from "@/components/BackToTop";
 import { ConnectWalletModal } from "@/components/ConnectWalletModal";
 import { AgePrompt } from "@/components/AgePrompt";
@@ -131,6 +132,13 @@ function AppShell() {
    * so widening that rule would take navigation away rather than give it back.
    */
   const isLiveBattleRoom = /^\/wavewarz-africa\/(room|host\/control)\//.test(location.pathname);
+  /* A new page starts at its top. Without this a tap on a tab kept the old
+     page's scroll, so you landed at the foot of the next one. Going back keeps
+     its place. It runs once the old page has faded, so nothing jumps. */
+  const navigationType = useNavigationType();
+  const startAtTop = useCallback(() => {
+    if (navigationType !== 'POP' && !window.location.hash) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [navigationType]);
   const [isGlobalPulsing, setIsGlobalPulsing] = useState(false);
   const prefersReducedMotion = usePrefersReducedMotion();
   const pulseTimeoutRef = useRef<number | null>(null);
@@ -183,7 +191,7 @@ function AppShell() {
         <PulseRipple />
         <RedirectHandler />
         <Suspense fallback={<PageLoader />}>
-          <AnimatePresence mode="wait" initial={false}>
+          <AnimatePresence mode="wait" initial={false} onExitComplete={startAtTop}>
             <motion.div
               key={location.pathname}
               initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 8 }}
@@ -248,6 +256,7 @@ function AppShell() {
             </motion.div>
           </AnimatePresence>
         </Suspense>
+        {!hideFloatingChrome && !isLiveBattleRoom && <PageCredit />}
       </div>
       {!hideFloatingChrome && <ErrorBoundary fallback={null}><Suspense fallback={null}><VibeAgent /></Suspense></ErrorBoundary>}
       {!hideFloatingChrome && <ErrorBoundary fallback={null}><Suspense fallback={null}><DayOneMoment /></Suspense></ErrorBoundary>}
@@ -285,6 +294,29 @@ const PUBLIC_PATTERNS = [
 
 function isPublicRoute(pathname: string) {
   return PUBLIC_PATTERNS.some((p) => matchPath(p, pathname));
+}
+
+/** Signed-out pages start at their top too. Going back keeps its place. */
+function StartAtTop() {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    if (navigationType !== 'POP' && !window.location.hash) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pathname, navigationType]);
+  return null;
+}
+
+/** The ZAO credit at the foot of a page. Pages that fill the screen exactly, like
+ *  the feed and the inbox, go without it; the menu carries it there. */
+const NO_CREDIT = ['/social', '/post/', '/inbox', '/world/', '/w/', '/world-builder', '/room', '/console', '/admin', '/wavewarz-africa/results'];
+function PageCredit() {
+  const { pathname } = useLocation();
+  if (NO_CREDIT.some((p) => pathname.startsWith(p))) return null;
+  return (
+    <footer className="relative z-10 flex justify-center px-4 py-6">
+      <PoweredByZao />
+    </footer>
+  );
 }
 
 // AppContent must be rendered inside AuthProvider and BrowserRouter
@@ -407,6 +439,8 @@ function AppContent() {
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>
+              <StartAtTop />
+              <PageCredit />
             </EngagementProvider>
           </PlayerProvider>
         </ErrorBoundary>

@@ -452,7 +452,7 @@ export function NotificationDropdown() {
         <Button
           variant="ghost"
           size="icon"
-          className="relative"
+          className="relative h-11 w-11 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
           aria-label={unseenCount > 0 ? `Notifications, ${unseenCount} new` : 'Notifications'}
         >
           <Bell className="w-5 h-5" />
@@ -460,7 +460,7 @@ export function NotificationDropdown() {
             <motion.span
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
-              className="absolute -top-1 -right-1 w-5 h-5 bg-primary text-primary-foreground text-xs font-bold rounded-full flex items-center justify-center"
+              className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-primary-foreground"
             >
               {unseenCount > 9 ? '9+' : unseenCount}
             </motion.span>

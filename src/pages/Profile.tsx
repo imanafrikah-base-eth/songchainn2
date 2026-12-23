@@ -747,6 +747,7 @@ export default function Profile() {
 
   return (
     <div className="min-h-screen bg-background">
+      <Navigation />
       {/* Anything in force on this account, and the way to argue with it.
           Top of the page on purpose: a restriction somebody cannot see reads
           as the app being broken. */}
@@ -924,8 +925,8 @@ export default function Profile() {
 
       <div className="px-4 sm:px-6 lg:px-8 lg:pl-28 -mt-16 max-w-[1400px] mx-auto">
         {/* Profile Picture & Info */}
-        <div className="flex items-end gap-4 mb-6">
-          <div className="relative">
+        <div className="mb-6 flex flex-wrap items-end gap-x-4 gap-y-3">
+          <div className="relative shrink-0">
             <input
               ref={profilePictureInputRef}
               type="file"
@@ -961,7 +962,7 @@ export default function Profile() {
             )}
           </div>
 
-          <div className="flex-1">
+          <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
             {isEditing ? (
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -971,9 +972,9 @@ export default function Profile() {
                 <p className="text-xs text-muted-foreground">Update your identity and links for the community.</p>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
-                <span className={`w-2 h-2 rounded-full ${isProfileOnline ? 'bg-green-500' : 'bg-muted'}`} />
-                <h1 className="font-heading text-2xl font-bold text-foreground">
+              <div className="flex flex-wrap items-center gap-x-2">
+                <span className={`w-2 h-2 shrink-0 rounded-full ${isProfileOnline ? 'bg-green-500' : 'bg-muted'}`} />
+                <h1 className="min-w-0 break-words font-heading text-2xl font-bold text-foreground">
                   <ArtistName name={profileDisplayName} userId={user?.id} size={18} />
                 </h1>
                 {profileUsername && (
@@ -981,7 +982,7 @@ export default function Profile() {
                 )}
               </div>
             )}
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3">
               <p className="text-sm text-muted-foreground">
                 {showsAsArtist
                   ? 'Artist'
@@ -998,7 +999,7 @@ export default function Profile() {
             </div>
           </div>
 
-          <div>
+          <div className="ml-auto">
             {isEditing ? (
               <div className="flex gap-2">
                 <Button
@@ -1620,7 +1621,6 @@ export default function Profile() {
         </div>
       </div>
 
-      <Navigation />
       <InviteFriends isOpen={showInviteModal} onClose={() => setShowInviteModal(false)} />
 
       <AlertDialog open={playlistToDelete !== null} onOpenChange={(open) => { if (!open) setPlaylistToDelete(null); }}>

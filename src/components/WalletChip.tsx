@@ -84,14 +84,14 @@ export function WalletChip() {
         onClick={() => void connect()}
         disabled={connecting}
         aria-label="Connect a wallet on Base"
-        className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
+        className="inline-flex h-10 items-center gap-2 rounded-full border border-border px-3.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
       >
         {connecting ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
         ) : (
           <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
         )}
-        <span className="hidden sm:inline">Connect</span>
+        <span>Connect wallet</span>
       </button>
     );
   }
@@ -105,18 +105,12 @@ export function WalletChip() {
       onClick={() => navigate(location.pathname.startsWith('/wavewarz-africa') ? '/wavewarz-africa/wallet' : '/wallet')}
       aria-label={`${which} connected, ${shortAddress(address)}${more}, ${shown} ETH on Base. Open your wallet.`}
       title={`${which} · ${shortAddress(address)} · Base`}
-      className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/10 px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-primary/20"
+      className="inline-flex h-10 items-center gap-2 rounded-full border border-border px-3.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
     >
-      <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-        <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400/70" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-      </span>
-      <span className="tabular-nums">{shown}</span>
-      <span className="hidden text-[10px] font-medium text-muted-foreground sm:inline">ETH</span>
-      <span className="hidden text-[10px] text-muted-foreground md:inline">{shortAddress(address)}</span>
-      {wallets.length > 1 && (
-        <span className="rounded-full bg-primary/20 px-1 text-[9px] font-bold text-primary">{wallets.length}</span>
-      )}
+      {/* The word, not the address: most people here have never read one. The
+          address and the balance are in the title and on the wallet page. */}
+      <Wallet className="h-4 w-4" aria-hidden="true" />
+      <span>Wallet</span>
     </button>
   );
 }

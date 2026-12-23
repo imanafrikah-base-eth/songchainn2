@@ -4,14 +4,16 @@
 // rail, a tab bar and a hamburger sheet, made every surface a wall of icons
 // and made none of them fast. So the destinations are grouped, and every
 // navigation surface renders the same groups: Home on its own, then Music,
-// Community and You, each opening on tap.
+// Community and You.
 //
-// Adding a destination means adding one line here. The rail, the bottom tab
-// bar and the mobile menu all pick it up.
+// Adding a destination means adding one line here. The bottom tab bar and the
+// line of page tabs under the top bar (GroupTabs) pick it up. The desktop rail
+// shows the ones named in NavRail's ON_RAIL list.
 
 import {
   Home,
   Compass,
+  Music,
   ListMusic,
   Disc3,
   Headphones,
@@ -29,6 +31,8 @@ import {
 export interface NavLeaf {
   path: string;
   label: string;
+  /** The word under the icon in the desktop rail, where the label is too long. */
+  short?: string;
   icon: LucideIcon;
   /** One line, shown under the label inside a group. Keep it plain. */
   description: string;
@@ -57,12 +61,12 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: 'music',
     label: 'Music',
-    icon: Compass,
+    icon: Music,
     items: [
       { path: '/discover', label: 'Discover', icon: Compass, description: 'Browse the catalog by genre and heat' },
       { path: '/playlists', label: 'Playlists', icon: ListMusic, description: 'Your playlists and the ones you follow' },
       { path: '/dj-shuffle', label: 'DJ Shuffle', icon: Disc3, description: 'Press play and let it run' },
-      { path: '/room', label: 'The Room', icon: Headphones, description: 'Listen together, live, with everyone' },
+      { path: '/room', label: 'The Room', short: 'Room', icon: Headphones, description: 'Listen together, live, with everyone' },
     ],
   },
   {
@@ -72,7 +76,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { path: '/social', label: 'Feed', icon: MessageCircle, description: 'Posts, clips and what people are playing' },
       { path: '/community', label: 'People', icon: Users, description: 'Artists and listeners on $ongChainn' },
-      { path: '/wavewarz-africa', label: 'WaveWarz Africa', icon: Flame, description: 'Battles, voting and the AI judges' },
+      { path: '/wavewarz-africa', label: 'WaveWarz Africa', short: 'Battles', icon: Flame, description: 'Battles, voting and the AI judges' },
       { path: '/inbox', label: 'Inbox', icon: Inbox, description: 'Your messages' },
     ],
   },

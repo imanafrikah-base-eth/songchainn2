@@ -76,20 +76,9 @@ const ProgressBar = memo(function ProgressBar({
       className={`absolute top-0 left-0 right-0 h-1 bg-muted/30 group ${disabled ? 'cursor-default' : 'cursor-pointer'}`}
       onClick={disabled ? undefined : handleClick}
     >
-      <motion.div
-        className="h-full gradient-primary-artwork relative"
-        style={{ width: `${progress}%` }}
-        animate={isPlaying ? {
-          boxShadow: [
-            '0 0 0px hsl(var(--primary) / 0)',
-            '0 0 8px hsl(var(--primary) / 0.6)',
-            '0 0 0px hsl(var(--primary) / 0)',
-          ],
-        } : { boxShadow: '0 0 0px hsl(var(--primary) / 0)' }}
-        transition={isPlaying ? { duration: 1.8, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.3 }}
-      >
+      <div className="h-full gradient-primary-artwork relative" style={{ width: `${progress}%` }}>
         <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-primary shadow-glow-artwork opacity-0 group-hover:opacity-100 transition-opacity" />
-      </motion.div>
+      </div>
     </div>
   );
 });
@@ -113,12 +102,6 @@ export const AudioPlayer = memo(function AudioPlayer() {
   const { currentSong, isPlaying, isRoomMode, isRoomHidden, queue } = usePlayerState();
   const { currentTime, duration } = usePlayerTime();
   const { togglePlay, seekTo, setVolume, playNext, playPrevious, volume, showRoom, stop } = usePlayerActions();
-  // What comes after this one, for the small line under the title.
-  const nextUp = (() => {
-    if (!currentSong || queue.length < 2) return null;
-    const i = queue.findIndex((q) => q.id === currentSong.id);
-    return i >= 0 ? queue[(i + 1) % queue.length] : queue[0];
-  })();
   const { user } = useAuth();
   const navigate = useNavigate();
   const roomOnlineCount = useRoomOnlineCount({ roomId: 'global', viewerUserId: user?.id, isListening: isRoomMode });
@@ -219,6 +202,16 @@ export const AudioPlayer = memo(function AudioPlayer() {
     }
   }, [isRoomMode]);
 
+  // Tells the page a bar is on screen, so it keeps room for it (index.css).
+  const barShown = Boolean(currentSong) && (showReturnToRoom || !isHidden);
+  useEffect(() => {
+    if (!barShown) return;
+    document.body.dataset.player = 'on';
+    return () => {
+      delete document.body.dataset.player;
+    };
+  }, [barShown]);
+
   if (!currentSong) return null;
 
   if (showReturnToRoom) {
@@ -226,11 +219,11 @@ export const AudioPlayer = memo(function AudioPlayer() {
       <motion.div
         initial={{ y: 100, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="fixed bottom-0 left-0 right-0 z-50 lg:left-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-sm"
+        className="player-bar fixed bottom-0 left-0 right-0 z-50 lg:left-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-md"
       >
         {/* The Room keeps playing while you look around. This bar is the way
             back: what is on, how many are in there, one clear button. */}
-        <div className="glass-surface border-t border-border/50 pb-safe lg:rounded-2xl lg:border lg:border-border/50 lg:pb-0">
+        <div className="player-surface glass-surface border-t border-border/50 pb-safe lg:rounded-2xl lg:border lg:border-border/50 lg:pb-0">
           <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
             <div className="relative h-11 w-11 shrink-0">
               {currentSong.coverImage ? (
@@ -320,7 +313,7 @@ export const AudioPlayer = memo(function AudioPlayer() {
       <motion.div
         initial={{ y: 100, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="fixed bottom-0 left-0 right-0 z-50 lg:left-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-sm"
+        className="player-bar fixed bottom-0 left-0 right-0 z-50 lg:left-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-md"
         style={artworkColor ? ({ '--artwork-glow': artworkColor } as React.CSSProperties) : undefined}
       >
         {/* A labelled tab on the top edge folds the player away. */}
@@ -335,7 +328,7 @@ export const AudioPlayer = memo(function AudioPlayer() {
           <span>Hide</span>
         </button>
         {/* Glass background with safe area padding for mobile; docks as a floating card at lg:+ */}
-        <div className="glass-surface border-t border-border/50 pb-safe lg:rounded-2xl lg:border lg:border-border/50 lg:pb-0 overflow-hidden">
+        <div className="player-surface glass-surface border-t border-border/50 pb-safe lg:rounded-2xl lg:border lg:border-border/50 lg:pb-0 overflow-hidden">
           <ProgressBar currentTime={currentTime} duration={duration} onSeek={seekTo} disabled={isRoomMode} isPlaying={isPlaying} />
 
           <div className="px-4 py-2.5 sm:py-3">
@@ -353,17 +346,7 @@ export const AudioPlayer = memo(function AudioPlayer() {
                   <SpinningSongArt isPlaying={isPlaying} size="md" className="shadow-soft" coverImage={currentSong.coverImage} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1 mb-0.5">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary text-[10px] px-1.5 py-0.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                      <span>Now Playing</span>
-                    </span>
-                    {isRoomMode && (
-                      <span className="text-[10px] text-muted-foreground">
-                        The Room
-                      </span>
-                    )}
-                  </div>
+                  {isRoomMode && <p className="text-[11px] font-medium text-muted-foreground">The Room</p>}
                   <div className="flex items-center gap-1.5">
                     <NowPlayingBars playing={isPlaying} />
                     <p className="font-medium text-foreground truncate text-sm sm:text-base group-hover:text-primary transition-colors">
@@ -382,23 +365,17 @@ export const AudioPlayer = memo(function AudioPlayer() {
                       </button>
                     )}
                   </div>
-                  {nextUp && !isRoomMode && (
-                    <p className="truncate text-[11px] text-muted-foreground">Up next: {nextUp.title}</p>
-                  )}
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); navigate(artistPath(currentSong.artistId)); }}
-                    className="text-xs sm:text-sm text-muted-foreground truncate hover:text-primary transition-colors text-left"
+                    className="block max-w-full truncate text-left text-xs text-muted-foreground transition-colors hover:text-primary sm:text-sm"
                   >
                     <ArtistName name={currentSong.artist} artistId={currentSong.artistId} size={12} />
                   </button>
                   {nextSong && (
-                    <p className="text-[10px] text-muted-foreground truncate">
-                      Up Next: {nextSong.title} • <ArtistName name={nextSong.artist} artistId={nextSong.artistId} size={10} />
-                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground">Up next: {nextSong.title}</p>
                   )}
                 </div>
-                <ChevronUp className="hidden w-5 h-5 text-muted-foreground group-hover:text-foreground transition-colors flex-shrink-0 sm:block" />
               </div>
 
               {/* Controls. Same size for every icon button; play and pause is the one solid control. */}
@@ -477,7 +454,7 @@ export const AudioPlayer = memo(function AudioPlayer() {
               </div>
 
               {/* Time & Volume - shown in the md-lg range; hidden once docked as a narrow floating card at lg:+ */}
-              <div className="hidden md:flex lg:hidden items-center gap-4 flex-1 justify-end">
+              <div className="player-extras hidden md:flex lg:hidden items-center gap-4 flex-1 justify-end">
                 <TimeDisplay currentTime={currentTime} duration={duration} />
 
                 <div className="flex items-center gap-2 w-28">
