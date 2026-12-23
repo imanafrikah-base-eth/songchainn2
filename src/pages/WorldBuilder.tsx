@@ -471,7 +471,7 @@ export default function WorldBuilder() {
               />
               {draft.name ? (
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  Address: songchainn.xyz/world/<span className="text-foreground">{slugify(draft.name)}</span>
+                  Address: songchainn.com/world/<span className="text-foreground">{slugify(draft.name)}</span>
                 </p>
               ) : null}
             </div>

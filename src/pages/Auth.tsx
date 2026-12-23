@@ -605,7 +605,7 @@ export default function Auth() {
       case 'success':
         return (<><CheckCircle2 className="w-5 h-5 mr-2" />Connected!</>);
       default:
-        return (<><Wallet className="w-5 h-5 mr-2" />{hasWallet || isWalletDetected ? 'Connect Wallet' : 'Sign in with Base Wallet'}</>);
+        return (<><Wallet className="w-5 h-5 mr-2" />{hasWallet || isWalletDetected ? 'Connect Wallet' : 'Sign in with a wallet'}</>);
     }
   };
 
@@ -1493,7 +1493,7 @@ export default function Auth() {
                     Connect Your Wallet
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    Connect with Base App and Base-supported wallets like Coinbase Wallet, MetaMask, Rainbow, and more.
+                    Connect MetaMask or another wallet you already use.
                   </p>
                 </div>
 
@@ -1528,15 +1528,6 @@ export default function Auth() {
                         className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl glass text-primary hover:bg-secondary/50 transition-colors font-medium text-sm press-effect"
                       >
                         MetaMask
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                      <a
-                        href="https://www.coinbase.com/wallet"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl glass text-primary hover:bg-secondary/50 transition-colors font-medium text-sm press-effect"
-                      >
-                        Coinbase
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     </div>
@@ -1620,10 +1611,10 @@ export default function Auth() {
                 <div className="text-center mb-6">
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full glass text-xs font-medium text-primary mb-4">
                     <Shield className="w-3.5 h-3.5" />
-                    Base Wallet (optional)
+                    Wallet (optional)
                   </div>
                   <p className="text-sm text-muted-foreground leading-relaxed">
-                    Connect Base App or any Base-supported wallet for on-chain features.
+                    Connect MetaMask or another wallet to buy and own songs.
                   </p>
                 </div>
 
@@ -1661,15 +1652,6 @@ export default function Auth() {
                         className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl glass text-primary hover:bg-secondary/50 transition-colors font-medium text-sm press-effect"
                       >
                         MetaMask
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                      <a
-                        href="https://www.coinbase.com/wallet"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl glass text-primary hover:bg-secondary/50 transition-colors font-medium text-sm press-effect"
-                      >
-                        Coinbase
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     </div>
@@ -1761,8 +1743,8 @@ export default function Auth() {
                 </h3>
                 <p className="text-sm text-muted-foreground mb-5">
                   {authMode === 'signup'
-                    ? 'Email and a password is all it takes. A Base wallet is optional.'
-                    : 'Welcome back. Sign in with your email, or your Base wallet.'}
+                    ? 'Email and a password is all it takes. A wallet is optional.'
+                    : 'Welcome back. Sign in with your email or your wallet.'}
                 </p>
 
                 {/* All sign-in options up front. Google only when configured. */}

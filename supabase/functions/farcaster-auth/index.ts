@@ -16,7 +16,7 @@ import { createAppClient, viemConnector } from 'npm:@farcaster/auth-client';
 // development, set ALLOWED_SIWE_DOMAINS in the edge fn env (CSV, e.g.
 // "songchainn.xyz,localhost:5173"). NEVER ship localhost in production env.
 const ALLOWED_DOMAINS = new Set<string>(
-  (Deno.env.get('ALLOWED_SIWE_DOMAINS') ?? 'songchainn.xyz,app.songchainn.xyz,www.songchainn.xyz')
+  (Deno.env.get('ALLOWED_SIWE_DOMAINS') ?? 'songchainn.com,www.songchainn.com,songchainn.xyz,app.songchainn.xyz,www.songchainn.xyz')
     .split(',').map((s) => s.trim()).filter(Boolean),
 );
 
@@ -25,7 +25,7 @@ const MAX_AGE_MS = 10 * 60 * 1000;
 
 // quickAuth JWTs carry the mini-app host as `aud`. The app runs on several
 // hostnames (apex, www, app), so accept any of them.
-const EXPECTED_AUDIENCES = (Deno.env.get('FC_QUICKAUTH_AUDIENCE') ?? 'songchainn.xyz,www.songchainn.xyz,app.songchainn.xyz')
+const EXPECTED_AUDIENCES = (Deno.env.get('FC_QUICKAUTH_AUDIENCE') ?? 'songchainn.com,www.songchainn.com,songchainn.xyz,www.songchainn.xyz,app.songchainn.xyz')
   .split(',').map((s) => s.trim()).filter(Boolean);
 
 // @farcaster/auth-client reads the Farcaster ID/Key registries on Optimism to

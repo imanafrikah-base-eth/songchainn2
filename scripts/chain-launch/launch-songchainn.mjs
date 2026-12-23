@@ -21,13 +21,13 @@ const IMAN = '0xf73485a61856ab07ad57152151db3ab99df9a8ea';
 const token = {
   name: 'SONGCHAINN',
   symbol: 'SONGCHAINN',
-  image: 'https://songchainn.xyz/songchainn-logo.webp',
+  image: 'https://songchainn.com/songchainn-logo.webp',
   tokenAdmin: IMAN,
   chainId: 8453,
   buyFee: 2,
   sellFee: 2,
   metadata: { description: 'The SONGCHAINN platform token.' },
-  context: { interface: 'SONGCHAINN', platform: 'songchainn.xyz', id: 'platform:songchainn' },
+  context: { interface: 'SONGCHAINN', platform: 'songchainn.com', id: 'platform:songchainn' },
 };
 
 const bal = await publicClient.getBalance({ address: account.address });

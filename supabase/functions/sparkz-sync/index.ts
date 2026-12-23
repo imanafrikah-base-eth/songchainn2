@@ -7,7 +7,7 @@
 //
 // SONGCHAINN is the source of truth: what to send comes from sparkz_pending_artists and
 // sparkz_pending_songs (migrations 20261203000100, 20261204000100), every link points back
-// at songchainn.xyz, and Sparkz's partner routes are idempotent, so a retry never makes a
+// at songchainn.com, and Sparkz's partner routes are idempotent, so a retry never makes a
 // second Hearth or Spark. The partner token (SPARKZ_SONGCHAINN_TOKEN) is scoped on the
 // Sparkz side to SONGCHAINN Hearths only and is never admin there.
 //
@@ -22,12 +22,12 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-const SITE = "https://songchainn.xyz";
+const SITE = "https://songchainn.com";
 const SPARKZ = (Deno.env.get("SPARKZ_URL") || "https://trysparkz.com").replace(/\/+$/, "");
 const SONGCHAINN_HEARTH = Deno.env.get("SPARKZ_SONGCHAINN_HEARTH_SLUG") || "songchainn";
 
 // The same rule as toSlug in src/lib/slugRoutes.ts, so links land on the artist's and
-// the song's named pages (songchainn.xyz/<artist>/<song>), never on an id.
+// the song's named pages (songchainn.com/<artist>/<song>), never on an id.
 export function toSlug(str: string): string {
   return str
     .toLowerCase()

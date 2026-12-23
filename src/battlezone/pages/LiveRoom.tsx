@@ -967,7 +967,7 @@ const LiveRoom = () => {
                 )}
                 <span className="max-w-full truncate font-display text-sm font-black text-primary sm:text-base">{battle.artistA.name}</span>
                 <span className="max-w-full truncate text-[11px] text-muted-foreground">{battle.songsA[round - 1]?.title || battle.songA}</span>
-                <a href="https://www.songchainn.xyz" target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary hover:underline flex items-center gap-0.5">
+                <a href="https://www.songchainn.com" target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary hover:underline flex items-center gap-0.5">
                   $ongChainn <ExternalLink className="h-2.5 w-2.5" />
                 </a>
               </div>
@@ -988,7 +988,7 @@ const LiveRoom = () => {
                 )}
                 <span className="max-w-full truncate font-display text-sm font-black text-secondary sm:text-base">{battle.artistB.name}</span>
                 <span className="max-w-full truncate text-[11px] text-muted-foreground">{battle.songsB[round - 1]?.title || battle.songB}</span>
-                <a href="https://www.songchainn.xyz" target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary hover:underline flex items-center gap-0.5">
+                <a href="https://www.songchainn.com" target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary hover:underline flex items-center gap-0.5">
                   $ongChainn <ExternalLink className="h-2.5 w-2.5" />
                 </a>
               </div>

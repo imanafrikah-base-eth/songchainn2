@@ -14,7 +14,7 @@
 
 export const config = { runtime: 'nodejs' };
 
-const ORIGIN = 'https://songchainn.xyz';
+const ORIGIN = 'https://songchainn.com';
 
 function send(res: any, status: number, body: unknown) {
   res.statusCode = status;

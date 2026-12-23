@@ -83,7 +83,7 @@ export const DayOneCard = forwardRef<HTMLDivElement, { receipt: DayOne; size?: '
           </div>
           {!small && (
             <p className="mt-2 truncate font-mono text-[9px] uppercase tracking-wider text-white/35">
-              {onChain ? `EAS ${receipt.attestation_uid!.slice(0, 10)}…${receipt.attestation_uid!.slice(-6)}` : 'songchainn.xyz'}
+              {onChain ? `EAS ${receipt.attestation_uid!.slice(0, 10)}…${receipt.attestation_uid!.slice(-6)}` : 'songchainn.com'}
             </p>
           )}
         </div>

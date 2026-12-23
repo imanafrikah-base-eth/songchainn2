@@ -214,7 +214,7 @@ interface GoogleSignInProps {
  *
  * Now the first choice is Google's own button, drawn by Google's script on
  * this page. Choosing an account opens Google's sign-in window over
- * songchainn.xyz and hands back an ID token, which Supabase checks against a
+ * songchainn.com and hands back an ID token, which Supabase checks against a
  * nonce (signInWithIdToken). Google then names this site, or the app name set
  * on the OAuth consent screen once it is verified.
  *
@@ -352,7 +352,7 @@ export function GoogleSignIn({ oneTap = true, onError }: GoogleSignInProps) {
   if (webview) {
     return (
       <p className="mb-3 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-        Google sign-in does not work inside this app's browser. Open songchainn.xyz in Chrome or Safari for Google, or use your email below.
+        Google sign-in does not work inside this app's browser. Open songchainn.com in Chrome or Safari for Google, or use your email below.
       </p>
     );
   }

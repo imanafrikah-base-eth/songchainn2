@@ -51,7 +51,7 @@ for (const a of ARTISTS) {
     chainId: 8453,
     buyFee: 2,
     sellFee: 2,
-    context: { interface: 'SONGCHAINN', platform: 'songchainn.xyz', id: `artist:${a.artistId}` },
+    context: { interface: 'SONGCHAINN', platform: 'songchainn.com', id: `artist:${a.artistId}` },
     dividends: { share: 5, minimumHolding: 10_000n * 10n ** 18n },
     integrator: { address: buyer, share: 5 },
   };

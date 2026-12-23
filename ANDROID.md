@@ -101,7 +101,7 @@ Play Console support. It is still the credential that proves uploads are yours.
 
 ## Follow-up after the first Play upload: assetlinks.json
 
-`AndroidManifest.xml` declares App Links for `songchainn.xyz`. This is what
+`AndroidManifest.xml` declares App Links for `songchainn.com`. This is what
 brings Supabase magic links and OAuth redirects **back into the app** instead of
 stranding the user in Chrome. Until it is verified those links open the browser,
 which is today's behaviour, so this is not a regression, but auth-by-email will
@@ -113,7 +113,7 @@ the fingerprint that matters is **Google's** app signing key.
 1. Upload the AAB. In Play Console go to **Release > Setup > App signing** and
    copy the **SHA-256 certificate fingerprint** of the *app signing key* (not
    the upload key).
-2. Publish this at `https://songchainn.xyz/.well-known/assetlinks.json`
+2. Publish this at `https://songchainn.com/.well-known/assetlinks.json`
    (the repo already serves `public/.well-known/`):
 
 ```json
@@ -141,7 +141,7 @@ the fingerprint that matters is **Google's** app signing key.
   blockchain-adjacent app a leading `$` invites exactly the scrutiny you do not
   want. The launcher label on the device stays `$ongChainn` either way; they are
   separate fields.
-- **Privacy policy URL:** `https://songchainn.xyz/privacy`
+- **Privacy policy URL:** `https://songchainn.com/privacy`
   (added as an alias of the existing "Terms of Use and Privacy Notice" page).
 - Needs: 2+ phone screenshots, a 512x512 icon, and a 1024x500 feature graphic.
 
@@ -183,7 +183,7 @@ Built 3 Sep 2026: `src/components/DeleteAccount.tsx` (Profile > Settings,
 type DELETE to confirm) calls the `delete-account` edge function
 (`supabase/functions/delete-account`), which removes every personal row and
 the `auth.users` record under the caller's own session. The public URL for the
-store listing is `https://www.songchainn.xyz/delete-account`
+store listing is `https://www.songchainn.com/delete-account`
 (`src/pages/DeleteAccountPage.tsx`). Receipts, consent records, reports and
 anything on Base stay, as the Privacy Notice says. The function must be
 deployed: `supabase functions deploy delete-account`.

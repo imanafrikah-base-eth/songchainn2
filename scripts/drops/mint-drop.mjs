@@ -40,7 +40,7 @@ function env(name) {
 const SUPABASE_URL = env("VITE_SUPABASE_URL") || "https://wsjhbfmzbonxmxaaassu.supabase.co";
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY");
 const RPC = process.env.BASE_RPC_URL || "https://mainnet.base.org";
-const ORIGIN = "https://songchainn.xyz";
+const ORIGIN = "https://songchainn.com";
 const TREASURY = "0x70d211C7ed27CFA73d6FdDAF43736159F19EA118";
 const SIGNER_KEY_PATH = process.env.SIGNER_KEY_PATH || path.join(ROOT, "scripts/zora-mint/zora-signer-wallet.json");
 const DRY = process.argv.includes("--dry-run");

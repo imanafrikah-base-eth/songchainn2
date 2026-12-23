@@ -7,7 +7,7 @@
 // (founder, 15 Sep 2026). Every link now says what it opens, with its own card.
 // People never land here; vercel.json only routes link crawlers.
 
-const SITE = "https://www.songchainn.xyz";
+const SITE = "https://www.songchainn.com";
 const LOGO = `${SITE}/icon-512.png`;
 const MOSHA_ID = "0e2f6d3a-8b1c-4f7e-9a5d-3c4b2a1f0e9d";
 

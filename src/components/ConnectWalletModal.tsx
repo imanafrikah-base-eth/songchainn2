@@ -36,11 +36,11 @@ export function ConnectWalletModal() {
   if (!open) return null;
 
   const mobile = isMobileBrowser();
-  const currentUrl = typeof window !== 'undefined' ? window.location.href : 'https://songchainn.xyz';
+  const currentUrl = typeof window !== 'undefined' ? window.location.href : 'https://songchainn.com';
   const currentHostPath =
     typeof window !== 'undefined'
       ? `${window.location.host}${window.location.pathname}`
-      : 'songchainn.xyz';
+      : 'songchainn.com';
 
   const handlePick = async (rdns: string) => {
     setError(null);

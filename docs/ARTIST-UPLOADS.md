@@ -52,6 +52,8 @@ In the Cloudflare dashboard, R2 > your bucket > Settings > CORS policy:
 [
   {
     "AllowedOrigins": [
+      "https://songchainn.com",
+      "https://www.songchainn.com",
       "https://songchainn.xyz",
       "https://www.songchainn.xyz",
       "https://beta.songchainn.xyz",

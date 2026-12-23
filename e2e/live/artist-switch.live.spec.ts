@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const BASE = 'https://www.songchainn.xyz';
+const BASE = 'https://www.songchainn.com';
 const RUN = Date.now().toString(36);
 const EMAIL = `qa-switch-${RUN}@songchainn.test`;
 const PASSWORD = `Qa-${RUN}-pass!9`;

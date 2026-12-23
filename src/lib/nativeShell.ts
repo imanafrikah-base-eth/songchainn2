@@ -18,6 +18,9 @@ import { isNativeApp } from './native';
 /** Hosts we own. A link to one of these stays inside the app. */
 const INTERNAL_HOSTS = new Set([
   'localhost',
+  'songchainn.com',
+  'www.songchainn.com',
+  // The first domain. Old links still belong to the app.
   'songchainn.xyz',
   'www.songchainn.xyz',
   'beta.songchainn.xyz',
@@ -98,7 +101,7 @@ export async function initNativeShell(): Promise<void> {
   );
 
   // --- Deep links / auth return --------------------------------------------
-  // Supabase magic links and OAuth redirects come back to songchainn.xyz. The
+  // Supabase magic links and OAuth redirects come back to songchainn.com. The
   // Android App Links filter in AndroidManifest.xml routes those into the app,
   // and this turns the incoming URL into in-app navigation. Auth tokens arrive
   // in the hash or query, so both are preserved.

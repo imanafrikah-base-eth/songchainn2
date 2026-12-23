@@ -13,7 +13,7 @@ function esc(str: string): string {
     .replace(/>/g, "&gt;");
 }
 
-const SITE = "https://www.songchainn.xyz";
+const SITE = "https://www.songchainn.com";
 const CODE_WORLDS: Record<string, { name: string; number: number; line: string; image: string }> = {
   "iman-afrikah": {
     name: "IMan Afrikah",

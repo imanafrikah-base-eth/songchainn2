@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import { useWalletOptions } from "@/hooks/useDiscoveredWallets";
-import { prefetchSdkWallets } from "@/lib/baseWallet";
+import { COINBASE_SDK_RDNS, prefetchSdkWallets } from "@/lib/baseWallet";
+import { regionalWallets } from "@/lib/regionalWallets";
 
 interface WalletPickerProps {
   /** Called with the chosen wallet's rdns, or undefined for the default provider */
@@ -13,17 +14,19 @@ interface WalletPickerProps {
 
 /**
  * Wallet chooser for sign-in. Lists every installed wallet announced via
- * EIP-6963 (MetaMask, Coinbase/Base app, Rainbow, Rabby, Phantom, ...), then
- * the wallet apps reachable through their SDKs, so a phone browser with no
- * extension still connects to the wallet already on the device without
- * leaving SONGCHAINN.
+ * EIP-6963 (MetaMask, Rainbow, Rabby, Phantom, ...), then MetaMask through its
+ * SDK, so a phone browser with no extension still connects without leaving
+ * SONGCHAINN. Below them, wallets that are common where the person lives.
+ *
+ * The Base app / Coinbase Wallet is left out of sign-in and sign-up on purpose
+ * (founder, 23 Dec 2026). It still works for buying, in ConnectWalletModal.
  */
 export function WalletPicker({ onConnect, busy, busyContent }: WalletPickerProps) {
-  const options = useWalletOptions();
+  const options = useWalletOptions().filter((w) => !w.rdns.startsWith("com.coinbase"));
 
   // Warm the SDK modules while the list is on screen, so a tap connects at once.
   useEffect(() => {
-    prefetchSdkWallets();
+    prefetchSdkWallets([COINBASE_SDK_RDNS]);
   }, []);
 
   if (busy) {
@@ -37,20 +40,9 @@ export function WalletPicker({ onConnect, busy, busyContent }: WalletPickerProps
     );
   }
 
-  if (options.length === 0) return null;
-
-  if (options.length === 1) {
-    const w = options[0];
-    return (
-      <button
-        onClick={() => onConnect(w.rdns)}
-        className="w-full h-14 flex items-center justify-center gap-3 rounded-2xl bg-[#0052FF] text-white font-semibold text-sm hover:opacity-95 active:scale-[0.98] transition-all mb-3"
-      >
-        <img src={w.icon} alt="" className="w-6 h-6 rounded-md" />
-        Continue with {w.name}
-      </button>
-    );
-  }
+  const more = regionalWallets(options.map((w) => w.rdns));
+  const mobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent);
+  const signInUrl = `${window.location.origin}/?auth=signin`;
 
   return (
     <div className="space-y-2 mb-3">
@@ -73,6 +65,27 @@ export function WalletPicker({ onConnect, busy, busyContent }: WalletPickerProps
           <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
         </button>
       ))}
+      {more.length > 0 && (
+        <div className="pt-1">
+          <p className="text-[11px] text-muted-foreground text-center mb-2">
+            {mobile ? 'Or open $ongChainn inside another wallet' : 'Or install another wallet, then come back'}
+          </p>
+          <div className="flex gap-2">
+            {more.map((w) => (
+              <a
+                key={w.id}
+                href={mobile ? w.open(signInUrl) : w.download}
+                target={mobile ? undefined : '_blank'}
+                rel="noopener noreferrer"
+                className="flex-1 min-w-0 h-11 inline-flex items-center justify-center gap-2 px-3 rounded-xl glass border border-border/60 text-foreground text-sm font-medium hover:bg-secondary/50 transition-colors press-effect"
+              >
+                <span className="truncate">{w.name}</span>
+                <ExternalLink className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

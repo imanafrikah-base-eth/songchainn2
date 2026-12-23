@@ -12,7 +12,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { ethers } from "https://esm.sh/ethers@6.13.4";
 
 const ALLOWED_ORIGINS = new Set<string>(
-  (Deno.env.get("ALLOWED_ORIGINS") ?? "https://songchainn.xyz,https://app.songchainn.xyz,https://www.songchainn.xyz")
+  (Deno.env.get("ALLOWED_ORIGINS") ?? "https://songchainn.com,https://www.songchainn.com,https://songchainn.xyz,https://app.songchainn.xyz,https://www.songchainn.xyz")
     .split(",").map((s) => s.trim()).filter(Boolean),
 );
 

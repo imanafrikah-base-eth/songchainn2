@@ -7,7 +7,7 @@ function esc(str: string): string {
   return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-const SITE = "https://www.songchainn.xyz";
+const SITE = "https://www.songchainn.com";
 const LOGO = `${SITE}/icon-512.png`;
 
 export default async function handler(req: any, res: any) {

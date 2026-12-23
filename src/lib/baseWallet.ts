@@ -124,7 +124,7 @@ interface SdkWalletDef {
 }
 
 function appMeta() {
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://www.songchainn.xyz";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://www.songchainn.com";
   return { name: "SONGCHAINN", url: origin, icon: origin + "/songchainn-logo.webp" };
 }
 
@@ -179,9 +179,11 @@ export function isSdkWallet(rdns?: string | null): boolean {
 }
 
 /** Warm the SDK modules while a picker is on screen, so a tap connects at once. */
-export function prefetchSdkWallets(): void {
+export function prefetchSdkWallets(skip: string[] = []): void {
   if (typeof window === "undefined") return;
-  for (const d of SDK_WALLETS) void d.prefetch().catch(() => undefined);
+  for (const d of SDK_WALLETS) {
+    if (!skip.includes(d.rdns)) void d.prefetch().catch(() => undefined);
+  }
 }
 
 function loadSdkWallet(rdns: string): Promise<EIP1193Provider> {

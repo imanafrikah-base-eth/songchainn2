@@ -495,7 +495,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const address = toChecksumAddress(result.address);
 
       // Build an EIP-4361 SIWE message
-      const domain = window.location.host || 'songchainn.xyz';
+      const domain = window.location.host || 'songchainn.com';
       const nonce = generateNonce();
       const issuedAt = new Date().toISOString();
       const message = [

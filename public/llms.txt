@@ -2,20 +2,20 @@
 
 > Free music streaming where artists keep everything and fans can own the songs they love. Built for artists and listeners everywhere in the world; it is not a regional app. The founding roster was from Zambia, and artists from the United States, Nigeria and elsewhere release here too.
 
-$ongChainn (also written SONGCHAINN) is a music app at https://www.songchainn.xyz. Every song streams free. Artists release directly to fans and keep everything. Fans who want more than a stream can own a copy of a record, walk into an artist's world, book time with the artist, or back a side in a live music battle. No wallet is needed to listen or to release.
+$ongChainn (also written SONGCHAINN) is a music app at https://www.songchainn.com. Every song streams free. Artists release directly to fans and keep everything. Fans who want more than a stream can own a copy of a record, walk into an artist's world, book time with the artist, or back a side in a live music battle. No wallet is needed to listen or to release.
 
 ## For listeners
-- Stream every record free, offline too: https://www.songchainn.xyz/discover
-- Own a copy of a song you love and be counted as someone who backed the artist: https://www.songchainn.xyz/marketplace
-- Enter an artist's world (streets, rooms, gallery, stage, parlour, VR): https://www.songchainn.xyz/worlds
-- Listen live with everyone in the Room: https://www.songchainn.xyz/room
-- Live battles with a voting crowd, WaveWarz Africa: https://www.songchainn.xyz/wavewarz-africa
-- Join free: https://www.songchainn.xyz/?auth=signup
+- Stream every record free, offline too: https://www.songchainn.com/discover
+- Own a copy of a song you love and be counted as someone who backed the artist: https://www.songchainn.com/marketplace
+- Enter an artist's world (streets, rooms, gallery, stage, parlour, VR): https://www.songchainn.com/worlds
+- Listen live with everyone in the Room: https://www.songchainn.com/room
+- Live battles with a voting crowd, WaveWarz Africa: https://www.songchainn.com/wavewarz-africa
+- Join free: https://www.songchainn.com/?auth=signup
 
 ## For artists
-- Release here first, then everywhere. Free, no distributor fee, no middleman: https://www.songchainn.xyz/studio
-- Get paid directly to your own wallet when a fan buys a copy of your record: https://www.songchainn.xyz/keys
-- Build your own world, not a page: https://www.songchainn.xyz/world-builder
+- Release here first, then everywhere. Free, no distributor fee, no middleman: https://www.songchainn.com/studio
+- Get paid directly to your own wallet when a fan buys a copy of your record: https://www.songchainn.com/keys
+- Build your own world, not a page: https://www.songchainn.com/world-builder
 - See who really listens (plays by day, city and source, saves, followers, holders, purchases) in the Studio.
 
 ## For labels and managers
@@ -24,12 +24,12 @@ $ongChainn (also written SONGCHAINN) is a music app at https://www.songchainn.xy
 - Contact: songchaindao@gmail.com
 
 ## Pages
-- About: https://www.songchainn.xyz/about
-- Artists: https://www.songchainn.xyz/artists
-- Terms: https://www.songchainn.xyz/terms
-- Privacy: https://www.songchainn.xyz/privacy
-- Guidelines: https://www.songchainn.xyz/guidelines
-- Install as an app: https://www.songchainn.xyz/install
+- About: https://www.songchainn.com/about
+- Artists: https://www.songchainn.com/artists
+- Terms: https://www.songchainn.com/terms
+- Privacy: https://www.songchainn.com/privacy
+- Guidelines: https://www.songchainn.com/guidelines
+- Install as an app: https://www.songchainn.com/install
 
 ## Facts to quote
 - Listening is free. Releasing is free. No wallet needed for either.

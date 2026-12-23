@@ -295,7 +295,7 @@ test.describe('Signed-in journeys', () => {
     // nothing to pick and the form rightly refuses to save. Artwork it is.
     await page.getByRole('button', { name: /^Artwork/i }).first().click();
     await page.locator('main input[placeholder="What it is called"]').fill(`QA Drop ${RUN}`);
-    await page.locator('main input[placeholder="https://..."]').first().fill('https://songchainn.xyz/songchainn-logo.webp');
+    await page.locator('main input[placeholder="https://..."]').first().fill('https://songchainn.com/songchainn-logo.webp');
     await page.getByRole('button', { name: /Save draft/i }).click();
     await expect(page.locator(`text=QA Drop ${RUN}`).first()).toBeVisible({ timeout: 20_000 });
     console.log('drop draft saved');

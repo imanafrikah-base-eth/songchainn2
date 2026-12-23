@@ -13,7 +13,7 @@ const BASE = process.argv[3] ?? 'http://localhost:5173';
 const { uid, session } = JSON.parse(process.env.QA_SESSION || readFileSync(process.env.QA_FILE, 'utf8'));
 const ME = 'u-qa-artist';
 const WALLET = '0x1111111111111111111111111111111111111111';
-const COVER = 'https://www.songchainn.xyz/songchainn-logo.webp';
+const COVER = 'https://www.songchainn.com/songchainn-logo.webp';
 const song = (id, title, extra = {}) => ({
   id, title, artist_name: 'QA Artist', artist_id: ME, genre: 'Hip Hop', status: 'published', is_published: true, audio_url: 'https://example.com/a.mp3',
   cover_art_url: COVER, duration_seconds: 180, created_at: '2026-12-01T00:00:00Z', published_at: '2026-12-01T00:00:00Z', audition: null, distribution: 'app',

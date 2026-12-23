@@ -49,7 +49,7 @@ import { BASE_RPC_URL } from '@/lib/baseRpc';
 /** The platform's referral address for Zora protocol rewards. */
 export const PLATFORM_REFERRAL: Address = TREASURY_ADDRESS;
 
-export const NFT_CANONICAL_ORIGIN = 'https://songchainn.xyz';
+export const NFT_CANONICAL_ORIGIN = 'https://songchainn.com';
 
 /** Where a drop's token metadata lives. Served by api/nft-meta.ts. */
 export function tokenMetadataUrl(dropId: string): string {

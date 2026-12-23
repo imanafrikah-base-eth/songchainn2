@@ -47,7 +47,8 @@ const abi = parseAbi([
 
 const IS_ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const IS_HASH = /^0x[a-fA-F0-9]{64}$/;
-const ORIGIN = "https://songchainn.xyz";
+// Tokens minted before the move carry the first domain in their on-chain URI for good.
+const ORIGINS = ["https://songchainn.com", "https://songchainn.xyz"];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -136,8 +137,8 @@ Deno.serve(async (req) => {
     } catch {
       return fail("That token does not exist on the contract");
     }
-    const expectedUri = `${ORIGIN}/nft/${id}/metadata.json`;
-    if (info.uri !== expectedUri) return fail("The token on chain does not point at this drop");
+    const expectedUri = ORIGINS.map((o) => `${o}/nft/${id}/metadata.json`).find((u) => u === info.uri);
+    if (!expectedUri) return fail("The token on chain does not point at this drop");
 
     const now = new Date().toISOString();
     const { error: ue } = await db

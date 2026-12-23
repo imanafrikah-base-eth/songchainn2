@@ -3,7 +3,7 @@ import { useAuth } from "@/battlezone/contexts/AuthContext";
 import { Zap, ExternalLink, Loader2 } from "lucide-react";
 import wavewarzLogo from "@/battlezone/assets/WaveWarz Africa music logo transparent.webp";
 
-const SONGCHAINN_URL = "https://www.songchainn.xyz";
+const SONGCHAINN_URL = "https://www.songchainn.com";
 const SONGCHAINN_SSO_URL = import.meta.env.VITE_SONGCHAINN_SSO_URL as string | undefined;
 const AUTO_AUTH_ATTEMPT_KEY = "songchainn:auto-auth-attempted";
 

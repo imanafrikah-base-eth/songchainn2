@@ -10,7 +10,7 @@
 
 import { pageOg } from "./_page-og.js";
 
-const SITE = "https://www.songchainn.xyz";
+const SITE = "https://www.songchainn.com";
 const NAME = "$ongChainn";
 const TAGLINE = "Free music streaming where artists keep everything and fans can own the songs they love.";
 const DESCRIPTION =

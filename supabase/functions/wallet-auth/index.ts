@@ -28,8 +28,8 @@ const publicClient = createPublicClient({
 // SIWE domain allowlist. The domain line in a signed message is the only thing
 // binding that signature to this site, so anything on this list can spend a
 // signature a user produced here. Real deployments only.
-const PROD_DOMAINS = 'songchainn.xyz,www.songchainn.xyz,app.songchainn.xyz,beta.songchainn.xyz';
-const PROD_ORIGINS = 'https://songchainn.xyz,https://www.songchainn.xyz,https://app.songchainn.xyz,https://beta.songchainn.xyz';
+const PROD_DOMAINS = 'songchainn.com,www.songchainn.com,songchainn.xyz,www.songchainn.xyz,app.songchainn.xyz,beta.songchainn.xyz';
+const PROD_ORIGINS = 'https://songchainn.com,https://www.songchainn.com,https://songchainn.xyz,https://www.songchainn.xyz,https://app.songchainn.xyz,https://beta.songchainn.xyz';
 
 // Local development is opt-in and off unless someone deliberately sets
 // SIWE_ALLOW_LOCALHOST=true on this function. Localhost on the list means a

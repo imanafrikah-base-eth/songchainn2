@@ -303,7 +303,7 @@ export function DropCard({
         ) : (
           <p className={`text-sm ${muted}`}>
             {native
-              ? 'Collect this on songchainn.xyz in a browser with your wallet.'
+              ? 'Collect this on songchainn.com in a browser with your wallet.'
               : soldOut
                 ? 'All copies are collected.'
                 : closed

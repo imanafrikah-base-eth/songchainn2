@@ -1,7 +1,7 @@
 import { SONGS, ARTISTS, type Song, type Artist } from '@/data/musicData';
 
 /**
- * Addresses people see: songchainn.xyz/n3m3sis, songchainn.xyz/n3m3sis/trapped-soul.
+ * Addresses people see: songchainn.com/n3m3sis, songchainn.com/n3m3sis/trapped-soul.
  *
  * Catalog ids (artist 11, song 97, u-<uuid>) are for the backend. Every link
  * the app builds for a person goes through artistPath and songPath, and the

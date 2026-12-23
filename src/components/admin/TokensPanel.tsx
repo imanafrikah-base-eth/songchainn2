@@ -30,7 +30,7 @@ interface TokenRow {
 interface ArtistRow { artist_id: string; artist_name: string | null; wallet_address: string | null; owner_artist_id: string | null; confirmed_at: string | null; coin_requested_at: string | null }
 interface SongRow { id: string; title: string | null; artist_id: string | null; artist_name: string | null; cover_art_url: string | null; distribution: string | null; onchain_requested_at: string | null }
 
-const LOGO = 'https://songchainn.xyz/songchainn-logo.webp';
+const LOGO = 'https://songchainn.com/songchainn-logo.webp';
 const IMAN_WALLET = '0xf73485a61856ab07ad57152151db3ab99df9a8ea';
 const db = supabase as unknown as { from: (t: string) => any };
 

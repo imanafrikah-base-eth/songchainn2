@@ -397,7 +397,7 @@ function safePrivatePath(path: string, uid: string): boolean {
 }
 
 /**
- * A link worth keeping: https on a public R2 bucket or songchainn.xyz, or (when
+ * A link worth keeping: https on a public R2 bucket or songchainn.com (or the older songchainn.xyz), or (when
  * a project host and uid are given) a signed link into the caller's own folder
  * of the attachments bucket.
  */
@@ -410,7 +410,7 @@ function isTrustedFileUrl(url: string, supabaseHost: string | null, uid: string 
   }
   if (u.protocol !== "https:" || u.username || u.password) return false;
   const host = u.hostname.toLowerCase();
-  if (host.endsWith(".r2.dev") || host === "songchainn.xyz" || host.endsWith(".songchainn.xyz")) return true;
+  if (host.endsWith(".r2.dev") || host === "songchainn.com" || host.endsWith(".songchainn.com") || host === "songchainn.xyz" || host.endsWith(".songchainn.xyz")) return true;
   return !!supabaseHost && !!uid && host === supabaseHost.toLowerCase() &&
     u.pathname.startsWith(`/storage/v1/object/sign/${ATTACH_BUCKET}/${uid}/`);
 }

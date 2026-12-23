@@ -53,7 +53,7 @@ const publicClient = createPublicClient({
 
 const ALLOWED_ORIGINS = new Set<string>(
   (Deno.env.get("ALLOWED_ORIGINS") ??
-    "https://songchainn.xyz,https://app.songchainn.xyz,https://www.songchainn.xyz,https://beta.songchainn.xyz,http://localhost:5173,http://127.0.0.1:5173")
+    "https://songchainn.com,https://www.songchainn.com,https://songchainn.xyz,https://app.songchainn.xyz,https://www.songchainn.xyz,https://beta.songchainn.xyz,http://localhost:5173,http://127.0.0.1:5173")
     .split(",").map((s) => s.trim()).filter(Boolean),
 );
 
@@ -158,9 +158,9 @@ Deno.serve(async (req) => {
     const expiresAt = new Date(issuedAt.getTime() + CHALLENGE_TTL_MS);
     const domain = (() => {
       try {
-        return origin ? new URL(origin).host : "songchainn.xyz";
+        return origin ? new URL(origin).host : "songchainn.com";
       } catch {
-        return "songchainn.xyz";
+        return "songchainn.com";
       }
     })();
     const message = challengeText(domain, address, user.id, nonce, issuedAt.toISOString(), expiresAt.toISOString());

@@ -8,7 +8,7 @@ const getEnv = (key: string): string | undefined => {
 
 const ALLOWED_ORIGINS = new Set<string>(
   (getEnv("ALLOWED_ORIGINS") ??
-    "https://songchainn.xyz,https://app.songchainn.xyz,https://www.songchainn.xyz,https://beta.songchainn.xyz,http://localhost:5173,http://127.0.0.1:5173")
+    "https://songchainn.com,https://www.songchainn.com,https://songchainn.xyz,https://app.songchainn.xyz,https://www.songchainn.xyz,https://beta.songchainn.xyz,http://localhost:5173,http://127.0.0.1:5173")
     .split(",").map((s) => s.trim()).filter(Boolean),
 );
 

@@ -26,7 +26,7 @@ export default function Install() {
   const [showInstallConfirm, setShowInstallConfirm] = useState(false);
   const [showIOSInstructions, setShowIOSInstructions] = useState(false);
   const deferredPromptRef = useRef<any>(null);
-  const appUrl = typeof window !== 'undefined' ? window.location.origin : 'https://songchainn.xyz';
+  const appUrl = typeof window !== 'undefined' ? window.location.origin : 'https://songchainn.com';
   const installUrl = `${appUrl}/install`;
   const isIOS = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent);
   const isSafari = typeof navigator !== 'undefined' && /^((?!chrome|android).)*safari/i.test(navigator.userAgent);

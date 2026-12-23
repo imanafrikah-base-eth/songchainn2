@@ -1,6 +1,6 @@
 // SONGCHAINN's public song feed and single-song embed player, one function (Vercel's
 // function cap). Built 10 Dec 2026 so Sparkz (the SONGCHAINN Hearth) and other systems can
-// play SONGCHAINN music, with every play pointing back at songchainn.xyz.
+// play SONGCHAINN music, with every play pointing back at songchainn.com.
 //
 //   /feed.json                       every published song           (JSON)
 //   /feed/<artist-slug>.json         one artist: their profile and songs (JSON)
@@ -19,18 +19,18 @@
 import { createHash } from "node:crypto";
 import { FOUNDING_BIOS } from "./_founding-bios.js";
 
-const SITE = "https://songchainn.xyz";
+const SITE = "https://songchainn.com";
 const LOGO = `${SITE}/songchainn-logo.webp`;
 // IMan, 10 Dec: 10,000 tokens of the song's coin (about 4 US cents at launch price).
 // IMan and Zaal stream without holding, as marketing for SONGCHAINN.
 export const LICENCE_MIN_TOKENS = 10_000;
 const LICENCE =
-  "Streaming SONGCHAINN music outside songchainn.xyz requires holding at least 10,000 tokens of that song's coin. Credit the artist and link back to the song on songchainn.xyz.";
+  "Streaming SONGCHAINN music outside songchainn.com requires holding at least 10,000 tokens of that song's coin. Credit the artist and link back to the song on songchainn.com.";
 
 // A listen is 30 seconds heard, the same bar as the app (PLAY_THRESHOLD_SECONDS).
 const PLAY_SECONDS = 30;
 const PLAY_REPORT = {
-  url: "https://www.songchainn.xyz/feed/play",
+  url: "https://www.songchainn.com/feed/play",
   method: "POST",
   after_seconds_heard: PLAY_SECONDS,
   body: { song: "the song's id", player: "your player's name" },

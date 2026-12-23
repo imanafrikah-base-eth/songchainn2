@@ -100,7 +100,7 @@ export function clankerInput(plan: LaunchPlan) {
     buyFee: plan.taxPercent,
     sellFee: plan.taxPercent,
     metadata: plan.description ? { description: plan.description.slice(0, 500) } : undefined,
-    context: { interface: 'SONGCHAINN', platform: 'songchainn.xyz', id: `${plan.kind}:${plan.refId}` },
+    context: { interface: 'SONGCHAINN', platform: 'songchainn.com', id: `${plan.kind}:${plan.refId}` },
     ...(songLike
       ? {
           dividends: { share: HOLDER_SHARE_PERCENT, minimumHolding: DIVIDEND_MIN_HOLDING },

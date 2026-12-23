@@ -22,7 +22,7 @@
             </intent-filter>
 
             <!--
-              Android App Links for songchainn.xyz.
+              Android App Links for songchainn.com (and the first domain, songchainn.xyz).
 
               This is what brings Supabase magic links and OAuth redirects back
               into the app instead of stranding the user in Chrome. It only
@@ -39,6 +39,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="songchainn.com" />
+                <data android:scheme="https" android:host="www.songchainn.com" />
                 <data android:scheme="https" android:host="songchainn.xyz" />
                 <data android:scheme="https" android:host="www.songchainn.xyz" />
             </intent-filter>
