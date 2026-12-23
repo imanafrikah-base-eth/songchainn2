@@ -75,7 +75,7 @@ export default async function handler(req: any, res: any) {
   // Without this Farcaster shows a plain link instead of the "Open" card.
   const frame = JSON.stringify({
     version: "next",
-    imageUrl: `${SITE}/og/home.jpg`,
+    imageUrl: `${SITE}/og/home-fc.jpg`,
     button: {
       title: `Open ${NAME}`,
       action: { type: "launch_frame", name: NAME, url: canonical, splashImageUrl: `${SITE}/icon-512.png`, splashBackgroundColor: "#101113" },

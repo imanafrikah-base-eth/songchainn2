@@ -243,7 +243,8 @@ export async function pageOg(req: any, res: any) {
   const large = card.shape !== "square";
   const frame = JSON.stringify({
     version: "next",
-    imageUrl: card.image,
+    // Farcaster crops to 3:2, so our own cards have a copy cut to that shape.
+    imageUrl: card.image.replace(/(\/og\/\w+)\.jpg$/, "$1-fc.jpg"),
     button: { title: card.button, action: { type: "launch_frame", name: "$ongChainn", url: pageUrl, splashImageUrl: LOGO, splashBackgroundColor: "#101113" } },
   }).replace(/'/g, "&#39;");
 
