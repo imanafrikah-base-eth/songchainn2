@@ -42,6 +42,11 @@ const walletListeners = new Set<() => void>();
 let activeProvider: EIP1193Provider | null = null;
 let discoveryStarted = false;
 
+// Declared before discovery starts: an installed wallet answers straight away,
+// and its answer marks the list as changed.
+let optionsCache: WalletOption[] = [];
+let optionsDirty = true;
+
 function startWalletDiscovery(): void {
   if (typeof window === "undefined" || discoveryStarted) return;
   discoveryStarted = true;
@@ -199,9 +204,6 @@ function loadSdkWallet(rdns: string): Promise<EIP1193Provider> {
   }
   return pending;
 }
-
-let optionsCache: WalletOption[] = [];
-let optionsDirty = true;
 
 /**
  * Every way to connect from here: each installed wallet, then the SDK-backed
