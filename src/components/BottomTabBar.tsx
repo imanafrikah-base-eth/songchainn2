@@ -12,6 +12,8 @@ import { NAV_HOME, resolveNavGroups, isGroupActive } from './navGroups';
  * Five tabs, and every one goes straight to its page. Music and Community
  * show their neighbouring pages in a line under the top bar (GroupTabs).
  *
+ * It sits under every panel and dialog (z-50 and up), and over the page.
+ *
  * It stays put while a song plays: the mini player sits on top of it
  * (index.css, body[data-dock='on'] .player-bar) instead of replacing it, so
  * there is always a way to move around.
@@ -37,7 +39,7 @@ export function BottomTabBar() {
   if (hidden) return null;
 
   return (
-    <nav aria-label="Main" className="fixed bottom-0 left-0 right-0 z-50 pointer-events-none lg:hidden">
+    <nav aria-label="Main" className="fixed bottom-0 left-0 right-0 z-[45] pointer-events-none lg:hidden">
       {/* 58px + 8px sits inside the 72px every page already keeps free
           (.pb-chrome). Blur is allowed here: this is fixed chrome over
           scrolling content. */}

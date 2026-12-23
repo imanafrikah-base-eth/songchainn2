@@ -219,7 +219,7 @@ export const AudioPlayer = memo(function AudioPlayer() {
       <motion.div
         initial={{ y: 100, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="player-bar fixed bottom-0 left-0 right-0 z-50 lg:left-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-md"
+        className="player-bar fixed bottom-0 left-0 right-0 z-[45] lg:left-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-md"
       >
         {/* The Room keeps playing while you look around. This bar is the way
             back: what is on, how many are in there, one clear button. */}
@@ -276,7 +276,7 @@ export const AudioPlayer = memo(function AudioPlayer() {
       <motion.div
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="fixed right-3 z-50 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] lg:bottom-6 lg:right-6"
+        className="fixed right-3 z-[45] bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] lg:bottom-6 lg:right-6"
       >
         <div className="flex items-center gap-1 rounded-full border border-border/60 bg-card p-1 shadow-soft">
           <button
@@ -313,7 +313,7 @@ export const AudioPlayer = memo(function AudioPlayer() {
       <motion.div
         initial={{ y: 100, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="player-bar fixed bottom-0 left-0 right-0 z-50 lg:left-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-md"
+        className="player-bar fixed bottom-0 left-0 right-0 z-[45] lg:left-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-md"
         style={artworkColor ? ({ '--artwork-glow': artworkColor } as React.CSSProperties) : undefined}
       >
         {/* A labelled tab on the top edge folds the player away. */}
