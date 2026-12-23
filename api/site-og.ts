@@ -72,6 +72,16 @@ export default async function handler(req: any, res: any) {
   const title = isAbout ? `About ${NAME}: free music streaming, artists paid direct` : `${NAME}: ${TAGLINE}`;
   const canonical = isAbout ? `${SITE}/about` : SITE;
 
+  // Without this Farcaster shows a plain link instead of the "Open" card.
+  const frame = JSON.stringify({
+    version: "next",
+    imageUrl: `${SITE}/og/home.jpg`,
+    button: {
+      title: `Open ${NAME}`,
+      action: { type: "launch_frame", name: NAME, url: canonical, splashImageUrl: `${SITE}/icon-512.png`, splashBackgroundColor: "#101113" },
+    },
+  });
+
   const ld = [
     {
       "@context": "https://schema.org",
@@ -136,6 +146,7 @@ export default async function handler(req: any, res: any) {
 <meta name="twitter:title" content="${esc(title)}" />
 <meta name="twitter:description" content="${esc(TAGLINE)}" />
 <meta name="twitter:image" content="${SITE}/og/home.jpg" />
+<meta name="fc:frame" content="${esc(frame)}" />
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
 <style>body{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:32px 20px;line-height:1.55;color:#111;background:#fff}h1{font-size:1.9rem;line-height:1.2}h2{margin-top:2rem}a{color:#0a58ca}</style>
 </head>
