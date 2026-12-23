@@ -25,6 +25,7 @@ import { useSongPopularity, useArtistFollowerCounts } from '@/hooks/usePopularit
 import { useShare } from '@/hooks/useShare';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '@/integrations/supabase/client';
+import { PUBLIC_PROFILE_COLUMNS } from '@/lib/publicProfileColumns';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type SyntheticEvent } from 'react';
 import { useSocial } from '@/hooks/useSocial';
 import { PostComposer } from '@/components/social/PostComposer';
@@ -195,14 +196,14 @@ export default function ArtistDetail({ artistIdOverride }: { artistIdOverride?: 
         // Try user_id column first (standard auth profiles)
         const { data: byUserId } = await supabase
           .from('audience_profiles')
-          .select('*')
+          .select(PUBLIC_PROFILE_COLUMNS)
           .eq('user_id', userId)
           .maybeSingle();
         if (byUserId) return (byUserId as any);
         // Fall back to id column (legacy profiles where id = user_id)
         const { data: byId } = await supabase
           .from('audience_profiles')
-          .select('*')
+          .select(PUBLIC_PROFILE_COLUMNS)
           .eq('id', userId)
           .maybeSingle();
         return (byId as any) ?? null;
@@ -592,7 +593,7 @@ export default function ArtistDetail({ artistIdOverride }: { artistIdOverride?: 
       const [profileRes, likesRes, commentsRes, userLikesRes] = await Promise.all([
         supabase
           .from('audience_profiles')
-          .select('*')
+          .select(PUBLIC_PROFILE_COLUMNS)
           .eq('id', timelineUserId)
           .maybeSingle(),
         supabase

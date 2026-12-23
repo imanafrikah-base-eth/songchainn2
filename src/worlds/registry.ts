@@ -56,7 +56,7 @@ export const IMAN_AFRIKAH_WORLD: WorldConfig = {
   farcasterUrl: 'https://farcaster.xyz/imanafrikah',
   positioning: '$IMAN is not a fan token. It is the key to my world.',
   story: [
-    'IMan Afrikah is a pioneer of the Zambian music scene. From Livingstone Town Square to an onchain catalog of over 80 tracks, the music has always traveled further than the map says it should.',
+    'IMan Afrikah writes it, produces it and mixes it. From Livingstone Town Square to over 100 songs onchain, this is music people need to hear.',
     'This is his world on songchainn. Not a page, a world. Rooms run deeper than any profile: the Streets are open to everyone, the Screening Room and the Gallery open for fans who hold the key, the Studio and the Request Desk open for insiders, and the Council seats the ten most devoted citizens.',
     'Hold the key and doors open. Sell it and they close. No sign up, no custody, no promises. Access and belonging, nothing else.',
   ],

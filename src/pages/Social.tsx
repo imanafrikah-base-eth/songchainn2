@@ -27,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { supabase } from '@/integrations/supabase/client';
+import { PUBLIC_PROFILE_COLUMNS } from '@/lib/publicProfileColumns';
 import { useSafePlayerState, usePlayerActions } from '@/context/PlayerContext';
 import { FeedPostCard } from '@/components/social/FeedPostCard';
 import { useFeedCatalog, isShowablePost, postInSection, resolvePostSong as songOfPost, type FeedSection } from '@/lib/feedPosts';
@@ -99,7 +100,7 @@ export default function Social() {
       setLoadingSuggestions(true);
       const { data } = await supabase
         .from('audience_profiles')
-        .select('*')
+        .select(PUBLIC_PROFILE_COLUMNS)
         .order('created_at', { ascending: false })
         .limit(30);
       const profiles = ((data as any[]) || []).filter(

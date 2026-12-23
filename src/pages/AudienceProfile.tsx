@@ -33,6 +33,7 @@ import { MusicActivity } from '@/components/MusicActivity';
 import { LikedActivity } from '@/components/LikedActivity';
 import { useAuth } from '@/context/AuthContext';
 import { supabase, isSupabaseConfigured } from '@/integrations/supabase/client';
+import { PUBLIC_PROFILE_COLUMNS } from '@/lib/publicProfileColumns';
 import { AudienceProfile as AudienceProfileType } from '@/types/database';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDistanceToNow } from 'date-fns';
@@ -112,12 +113,12 @@ export default function AudienceProfile() {
 
     const { data: profileData } = await supabase
       .from('audience_profiles')
-      .select('*')
+      .select(PUBLIC_PROFILE_COLUMNS)
       .eq('user_id', userId)
       .maybeSingle();
 
     if (profileData) {
-      setProfile(profileData as AudienceProfileType);
+      setProfile(profileData as unknown as AudienceProfileType);
     }
 
     const { data: followersData } = await supabase
