@@ -6,7 +6,7 @@ export const FOUNDING_BIOS: Record<string, string> = {
   // DenaJah
   '2': 'DenaJah brings infectious energy to every track, fusing reggae influences with modern Afrobeats. Their sound is a celebration of African heritage and global connection.',
   // IMan Afrikah
-  '3': 'A pioneer of the Zambian music scene, IMan Afrikah creates timeless melodies that resonate across borders. Their music is a journey through sound and emotion.',
+  '3': 'I write it, produce it, mix it. Reggae, dancehall, trap. 100+ songs deep. I built $ongChainn so artists own their music. Music people need to hear.',
   // NDA
   '4': 'NDA explores the depths of introspective music, creating soundscapes that encourage reflection and growth. Their artistry pushes boundaries while staying rooted in authenticity.',
   // PRP

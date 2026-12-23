@@ -80,7 +80,7 @@ function safeOwnPath(path: string, uid: string): boolean {
   return !path.split("/").some((seg) => seg === "" || seg === "." || seg === "..");
 }
 
-/** A link we will put in front of the founder: a public R2 bucket, songchainn.com (or the older songchainn.xyz), or a signed link into the sender's own folder. */
+/** A link we will put in front of the founder: a public R2 bucket, songchainn.com, or a signed link into the sender's own folder. */
 function trustedLink(url: string, uid: string): boolean {
   let u: URL;
   try {
@@ -90,7 +90,7 @@ function trustedLink(url: string, uid: string): boolean {
   }
   if (u.protocol !== "https:" || u.username || u.password) return false;
   const host = u.hostname.toLowerCase();
-  if (host.endsWith(".r2.dev") || host === "songchainn.com" || host.endsWith(".songchainn.com") || host === "songchainn.xyz" || host.endsWith(".songchainn.xyz")) return true;
+  if (host.endsWith(".r2.dev") || host === "songchainn.com" || host.endsWith(".songchainn.com")) return true;
   let project = "";
   try {
     project = new URL(Deno.env.get("SUPABASE_URL") ?? "").hostname.toLowerCase();

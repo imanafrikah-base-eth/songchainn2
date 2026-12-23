@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WorldStage } from '@/worlds/types';
+import { toast } from 'sonner';
 import { noteDid } from '@/lib/moshaWatch';
 import { supabase, isSupabaseConfigured } from '@/integrations/supabase/client';
 import { useAuth } from '@/context/AuthContext';
@@ -169,6 +170,30 @@ function noteWorldPatch(patch: Partial<DraftWorld>) {
     const empty = value === null || value === '' || (Array.isArray(value) && value.length === 0);
     noteDid(`world:${field}`, empty ? words[1] : words[0]);
   }
+}
+
+/**
+ * The screen changes the moment something is edited, before the save lands. If
+ * the save then fails, say so: a change that only exists on screen is lost on
+ * the next visit. Zero rows counts as a failure, because that is how row level
+ * security refuses an update.
+ */
+async function landed(save: PromiseLike<{ data: unknown; error: unknown }>): Promise<boolean> {
+  let ok = false;
+  try {
+    const { data, error } = await save;
+    ok = !error && (!Array.isArray(data) || data.length > 0);
+    if (!ok) console.error('World change was not saved', error);
+  } catch (err) {
+    console.error('World change was not saved', err);
+  }
+  if (!ok) {
+    toast.error('That change was not saved', {
+      id: 'world-save-failed',
+      description: 'Check your connection, then make the change again.',
+    });
+  }
+  return ok;
 }
 
 export function useWorldBuilder(worldId?: string) {
@@ -363,7 +388,7 @@ export function useWorldBuilder(worldId?: string) {
     if (!current) return;
     worldRef.current = { ...current, ...patch };
     setWorld((prev) => (prev ? { ...prev, ...patch } : prev));
-    await supabase.from('worlds').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', current.id);
+    await landed(supabase.from('worlds').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', current.id).select('id'));
   }, []);
 
   const saveWorld = useCallback(
@@ -405,7 +430,7 @@ export function useWorldBuilder(worldId?: string) {
       const next = { ...gate, ...patch };
       setGate(next);
       noteDid('gate', 'changed the key to the world or how much of it opens each door');
-      await supabase.from('world_gates').upsert({ world_id: world.id, ...next }, { onConflict: 'world_id' });
+      await landed(supabase.from('world_gates').upsert({ world_id: world.id, ...next }, { onConflict: 'world_id' }));
     },
     [world, gate],
   );
@@ -415,7 +440,7 @@ export function useWorldBuilder(worldId?: string) {
       if (!world) return null;
       const slug = slugify(name);
       if (!slug) return null;
-      const { data } = await supabase
+      const { data, error: addError } = await supabase
         .from('world_streets')
         .insert({
           world_id: world.id,
@@ -432,6 +457,7 @@ export function useWorldBuilder(worldId?: string) {
         noteDid(`street-add:${slug}`, `added a street called ${name}`);
         return slug;
       }
+      await landed(Promise.resolve({ data: null, error: addError ?? 'nothing came back' }));
       return null;
     },
     [world, streets.length],
@@ -443,7 +469,7 @@ export function useWorldBuilder(worldId?: string) {
     if (patch.stage) noteDid(`city-stage:${id}`, `set the city ${name} to ${STAGE_WORDS[patch.stage] ?? patch.stage}`);
     if (patch.buildings) noteDid(`city-buildings:${id}`, `rearranged the streets standing in the city ${name}`);
     setCities((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-    await supabase.from('world_cities').update(patch).eq('id', id);
+    await landed(supabase.from('world_cities').update(patch).eq('id', id).select('id'));
   }, []);
 
   const saveStreet = useCallback(async (id: string, patch: Partial<DraftStreet>) => {
@@ -457,19 +483,21 @@ export function useWorldBuilder(worldId?: string) {
     }
     if (patch.tagline !== undefined || patch.teaser !== undefined) noteDid(`street-words:${id}`, `changed the words on ${name}`);
     setStreets((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
-    await supabase.from('world_streets').update(patch).eq('id', id);
+    await landed(supabase.from('world_streets').update(patch).eq('id', id).select('id'));
   }, []);
 
   const removeStreet = useCallback(async (id: string) => {
     noteDid(`street-remove:${id}`, `deleted the street ${streetName(id)}`);
+    const removed = streetsRef.current.find((s) => s.id === id);
     setStreets((prev) => prev.filter((s) => s.id !== id));
-    await supabase.from('world_streets').delete().eq('id', id);
+    const ok = await landed(supabase.from('world_streets').delete().eq('id', id).select('id'));
+    if (!ok && removed) setStreets((prev) => [...prev, removed].sort((a, b) => a.sort_order - b.sort_order));
   }, []);
 
   const addBlock = useCallback(
     async (streetId: string, blockType: string, defaults: Record<string, unknown>) => {
       const order = (blocksByStreet[streetId]?.length ?? 0);
-      const { data } = await supabase
+      const { data, error: addError } = await supabase
         .from('world_blocks')
         // props is free-form jsonb by design; cast once here at the boundary
         // rather than forcing every block author to satisfy the Json type.
@@ -482,6 +510,8 @@ export function useWorldBuilder(worldId?: string) {
           [streetId]: [...(prev[streetId] ?? []), data as unknown as BlockInstance],
         }));
         noteDid(`block-add:${streetId}:${blockType}`, `added ${blockType.replace(/-/g, ' ')} to ${streetName(streetId)}`);
+      } else {
+        await landed(Promise.resolve({ data: null, error: addError ?? 'nothing came back' }));
       }
     },
     [blocksByStreet],
@@ -494,18 +524,26 @@ export function useWorldBuilder(worldId?: string) {
         ...prev,
         [streetId]: (prev[streetId] ?? []).map((b) => (b.id === blockId ? { ...b, props } : b)),
       }));
-      await supabase.from('world_blocks').update({ props: props as Json }).eq('id', blockId);
+      await landed(supabase.from('world_blocks').update({ props: props as Json }).eq('id', blockId).select('id'));
     },
     [],
   );
 
   const removeBlock = useCallback(async (streetId: string, blockId: string) => {
     noteDid(`block-remove:${blockId}`, `removed something from ${streetName(streetId)}`);
-    setBlocksByStreet((prev) => ({
-      ...prev,
-      [streetId]: (prev[streetId] ?? []).filter((b) => b.id !== blockId),
-    }));
-    await supabase.from('world_blocks').delete().eq('id', blockId);
+    let removed: BlockInstance | undefined;
+    setBlocksByStreet((prev) => {
+      removed = (prev[streetId] ?? []).find((b) => b.id === blockId) ?? removed;
+      return { ...prev, [streetId]: (prev[streetId] ?? []).filter((b) => b.id !== blockId) };
+    });
+    const ok = await landed(supabase.from('world_blocks').delete().eq('id', blockId).select('id'));
+    const back = removed;
+    if (!ok && back) {
+      setBlocksByStreet((prev) => ({
+        ...prev,
+        [streetId]: [...(prev[streetId] ?? []), back].sort((a, b) => a.sort_order - b.sort_order),
+      }));
+    }
   }, []);
 
   /** Move a block up or down and rewrite every sort_order on that street. */
@@ -520,7 +558,7 @@ export function useWorldBuilder(worldId?: string) {
       noteDid(`block-move:${streetId}`, `reordered what is on ${streetName(streetId)}`);
       setBlocksByStreet((prev) => ({ ...prev, [streetId]: renumbered }));
       await Promise.all(
-        renumbered.map((b) => supabase.from('world_blocks').update({ sort_order: b.sort_order }).eq('id', b.id)),
+        renumbered.map((b) => landed(supabase.from('world_blocks').update({ sort_order: b.sort_order }).eq('id', b.id).select('id'))),
       );
     },
     [blocksByStreet],

@@ -50,7 +50,7 @@ async function issueSupabaseSession(facebookId: string, metadata: Record<string,
     { auth: { persistSession: false } },
   );
 
-  const email = `fb-${facebookId}@facebook.songchainn.xyz`;
+  const email = `fb-${facebookId}@facebook.songchainn.com`;
 
   const { error: createErr } = await admin.auth.admin.createUser({
     email,

@@ -34,9 +34,9 @@ export function realNameProblem(name: string | null | undefined, email?: string 
     return 'That looks like a wallet address. Use your name instead.';
   }
   if (/^(fc|fb)-\d+$/i.test(n) || /^user \d+$/i.test(n)) return 'Add the name people know you by.';
-  // Founding artists sign in with <artist>@artists.songchainn.xyz, so their
+  // Founding artists sign in with <artist>@artists.songchainn.com, so their
   // real artist name (T3RNNN) is their placeholder email's local part too.
-  if (email && !/@artists\.songchainn\.xyz$/i.test(email.trim())) {
+  if (email && !/@artists\.songchainn\.(com|xyz)$/i.test(email.trim())) {
     const local = email.split('@')[0]?.trim() ?? '';
     // Only a local part that reads like an address (digits, dots, underscores)
     // counts. A plain word such as "nda" or "ben" is a name a person can choose.

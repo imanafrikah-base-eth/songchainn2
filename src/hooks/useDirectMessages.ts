@@ -190,8 +190,13 @@ export function useConversation(conversationId: string | null) {
   );
 
   const unsend = useCallback(async (messageId: string) => {
-    await supabase.from('dm_messages' as never).update({ is_deleted: true } as never).eq('id', messageId);
+    const { data, error } = await supabase
+      .from('dm_messages' as never)
+      .update({ is_deleted: true } as never)
+      .eq('id', messageId)
+      .select('id');
     await load();
+    if (error || !(data as unknown[] | null)?.length) throw new Error(error?.message || 'Could not unsend');
   }, [load]);
 
   return { messages, isLoading, send, unsend, reload: load };
@@ -216,16 +221,18 @@ export async function unblockUser(otherUserId: string): Promise<void> {
   return blockUser(otherUserId, false);
 }
 
+/** Report a message. Throws when it was not recorded, so nobody is told "Reported" over a report that never arrived. */
 export async function reportMessage(messageId: string, reportedId: string, reason: string) {
   const { data: session } = await supabase.auth.getUser();
   const uid = session?.user?.id;
-  if (!uid) return;
-  await supabase.from('message_reports' as never).insert({
+  if (!uid) throw new Error('Sign in to report a message');
+  const { error } = await supabase.from('message_reports' as never).insert({
     reporter_id: uid,
     message_id: messageId,
     reported_id: reportedId,
     reason: reason.slice(0, 500),
   } as never);
+  if (error) throw new Error(error.message || 'Could not send the report');
 }
 
 /**

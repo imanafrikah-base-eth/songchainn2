@@ -12,7 +12,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { ethers } from "https://esm.sh/ethers@6.13.4";
 
 const ALLOWED_ORIGINS = new Set<string>(
-  (Deno.env.get("ALLOWED_ORIGINS") ?? "https://songchainn.com,https://www.songchainn.com,https://songchainn.xyz,https://app.songchainn.xyz,https://www.songchainn.xyz")
+  (Deno.env.get("ALLOWED_ORIGINS") ?? "https://songchainn.com,https://www.songchainn.com")
     .split(",").map((s) => s.trim()).filter(Boolean),
 );
 
@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
     if (!signatureValid) return json(origin, { error: "Signature verification failed" }, 401);
 
     // Find-or-create the Supabase user keyed by wallet address. No password.
-    const email = `wallet-${address.toLowerCase()}@wallet.songchainn.xyz`;
+    const email = `wallet-${address.toLowerCase()}@wallet.songchainn.com`;
 
     const { error: createErr } = await admin.auth.admin.createUser({
       email,

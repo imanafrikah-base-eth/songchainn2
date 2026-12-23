@@ -11,6 +11,37 @@ import { hasWalletProvider, getWalletProvider, connectWallet, signMessage, gener
  * table does not have. Newer supabase-js rejects excess properties at the
  * type level, which is what turned these two writes into failed builds. */
 type ProfileUpdate = Database['public']['Tables']['audience_profiles']['Update'];
+type ProfileInsert = Database['public']['Tables']['audience_profiles']['Insert'];
+
+/**
+ * Save what Farcaster or Facebook told us about a person. A new profile takes
+ * all of it. A profile that exists only has its empty fields filled, so signing
+ * in again never undoes a name, picture or username the person chose here.
+ */
+async function saveSocialProfile(uid: string, incoming: Record<string, unknown>) {
+  const { data: existing, error } = await supabase
+    .from('audience_profiles')
+    .select('display_name, username, profile_name, avatar_url, profile_picture_url, location, onboarding_completed')
+    .eq('user_id', uid)
+    .maybeSingle();
+  // Not knowing what is there is a reason to write nothing.
+  if (error) {
+    console.error('Could not read the profile before saving it', error);
+    return;
+  }
+  if (!existing) {
+    const { error: insertError } = await supabase.from('audience_profiles').insert(incoming as ProfileInsert);
+    if (insertError) console.error('Could not create the profile', insertError);
+    return;
+  }
+  const now = existing as Record<string, unknown>;
+  const gaps = Object.fromEntries(
+    Object.entries(incoming).filter(([key, value]) => key in now && !now[key] && value),
+  );
+  if (Object.keys(gaps).length === 0) return;
+  const { error: updateError } = await supabase.from('audience_profiles').update(gaps as ProfileUpdate).eq('user_id', uid);
+  if (updateError) console.error('Could not fill in the profile', updateError);
+}
 
 interface AuthContextType {
   user: { id: string; email?: string | null; user_metadata?: Record<string, any> } | null;
@@ -581,7 +612,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       if (!isSupabaseConfigured) return { error: new Error('Supabase is not configured') };
 
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      // Logins we made on the first domain moved to songchainn.com. The old
+      // address still works for anyone who has it written down.
+      const loginEmail = email.trim().replace(/@((?:[a-z]+\.)?)songchainn\.xyz$/i, '@$1songchainn.com');
+      const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
       if (error) return { error };
       const u = data.user;
       if (!u) return { error: new Error('Failed to sign in') };
@@ -687,7 +721,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const profileName = farcasterUser.displayName || farcasterUser.username || `User ${farcasterUser.fid}`;
 
-    // Always upsert with all relevant columns so the profile is complete in every view
     const profileData: Record<string, unknown> = {
       user_id: uid,
       id: uid,
@@ -701,17 +734,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onboarding_completed: true,
     };
 
-    const { data: existing } = await supabase
-      .from('audience_profiles')
-      .select('id')
-      .eq('user_id', uid)
-      .maybeSingle();
-
-    if (existing) {
-      await supabase.from('audience_profiles').update(profileData as ProfileUpdate).eq('user_id', uid);
-    } else {
-      await supabase.from('audience_profiles').insert(profileData as Database['public']['Tables']['audience_profiles']['Insert']);
-    }
+    await saveSocialProfile(uid, profileData);
 
     await refreshProfile();
     setNeedsOnboarding(false);
@@ -752,10 +775,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onboarding_completed: true,
     };
 
-    // Upsert profile and refresh roles in parallel — eliminates the extra SELECT
-    // round-trip and overlaps the roles query with the profile write.
+    // Save the profile and refresh roles in parallel.
     await Promise.all([
-      (supabase as any).from('audience_profiles').upsert(profileData, { onConflict: 'user_id' }),
+      saveSocialProfile(u.id, profileData),
       refreshRoles(u.id),
     ]);
 
@@ -894,14 +916,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 location: null,
                 is_public: true, onboarding_completed: true,
               };
-              const { data: existing } = await supabase.from('audience_profiles').select('id').eq('user_id', u.id).maybeSingle();
-              if (existing) {
-                await supabase.from('audience_profiles').update(profileData as ProfileUpdate).eq('user_id', u.id);
-              } else {
-                await supabase.from('audience_profiles').insert(profileData as Database['public']['Tables']['audience_profiles']['Insert']);
-              }
+              await saveSocialProfile(u.id, profileData);
+              const { data: kept } = await supabase.from('audience_profiles').select('*').eq('user_id', u.id).maybeSingle();
               setUser({ id: u.id, email: u.email, user_metadata: u.user_metadata as any });
-              setAudienceProfile(profileData as any);
+              setAudienceProfile((kept ?? profileData) as any);
               await refreshRoles(u.id);
               setIsArtist(false); setArtistId(null); setIsVerifiedArtist(false);
               setNeedsOnboarding(false);

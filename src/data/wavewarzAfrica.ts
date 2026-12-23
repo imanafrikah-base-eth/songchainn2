@@ -18,7 +18,7 @@ export const WAVEWARZ_AFRICA_LINKS = {
   connectWallet: 'https://phantom.com/',
   solflare: 'https://solflare.com/',
   phantom: 'https://phantom.com/',
-  contactEmail: 'wavewarzafrica@songchainn.xyz',
+  contactEmail: 'songchaindao@gmail.com',
 } as const;
 
 export const WAVEWARZ_AFRICA_ASSETS = {

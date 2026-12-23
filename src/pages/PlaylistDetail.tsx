@@ -316,7 +316,15 @@ export default function PlaylistDetail() {
             song_id: song.id,
             position: index,
           }));
-          await supabase.from('playlist_songs').insert(rows as any);
+          const { error } = await supabase.from('playlist_songs').insert(rows as any);
+          if (error) {
+            toast({
+              title: 'The songs did not copy over',
+              description: 'The playlist was made, but it is empty. Delete it and try again.',
+              variant: 'destructive',
+            });
+            return;
+          }
         } else {
           setPlaylistSongs(cloned.id, songs.map((song) => song.id));
         }

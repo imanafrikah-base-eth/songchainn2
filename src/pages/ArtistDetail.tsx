@@ -523,18 +523,17 @@ export default function ArtistDetail({ artistIdOverride }: { artistIdOverride?: 
 
     setIsSavingProfile(true);
     try {
-      const { error } = await supabase
+      const { data: saved, error } = await supabase
         .from('audience_profiles')
-        .upsert(
-          {
-            id: ownerUserId,
-            profile_name: nextName,
-            bio: bioDraft.trim() || null,
-            updated_at: new Date().toISOString(),
-          } as any,
-          { onConflict: 'id' }
-        );
+        .update({
+          profile_name: nextName,
+          bio: bioDraft.trim() || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('user_id', ownerUserId)
+        .select('id');
       if (error) throw error;
+      if (!saved?.length) throw new Error('No profile row was updated');
 
       queryClient.setQueryData(['artist-public-profile', ownerUserId], (prev: any) => {
         if (!prev) return prev;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Ban, Copy, Flag, Lock, Trash2, UserRound } from 'lucide-react';
@@ -149,6 +149,18 @@ export function PeopleThread({
   };
 
   const { byMessage, toggle } = reactions;
+  const report = useCallback(
+    async (messageId: string) => {
+      try {
+        await reportMessage(messageId, conversation.other_user_id, 'Reported from the inbox');
+      } catch {
+        toast.error('Your report did not go through. Try again.');
+        return;
+      }
+      toast.success('Reported', { description: 'Blocking them stops their messages right now.' });
+    },
+    [conversation.other_user_id],
+  );
   const items: ChatItem[] = useMemo(
     () =>
       messages.map((m) => {
@@ -156,16 +168,13 @@ export function PeopleThread({
         const actions: ChatItem['actions'] = [];
         if (!m.is_deleted && m.body) actions.push({ label: 'Copy text', icon: <Copy size={15} />, onSelect: () => copy(m.body as string) });
         if (mine && !m.is_deleted) {
-          actions.push({ label: 'Unsend', icon: <Trash2 size={15} />, destructive: true, onSelect: () => void unsend(m.id) });
+          actions.push({ label: 'Unsend', icon: <Trash2 size={15} />, destructive: true, onSelect: () => void unsend(m.id).catch(() => toast.error('Could not unsend that. Try again.')) });
         }
         if (!mine && !m.is_deleted) {
           actions.push({
             label: 'Report message',
             icon: <Flag size={15} />,
-            onSelect: async () => {
-              await reportMessage(m.id, conversation.other_user_id, 'Reported from the inbox');
-              toast.success('Reported', { description: 'Blocking them stops their messages right now.' });
-            },
+            onSelect: () => void report(m.id),
           });
         }
         const files = m.attachments ?? [];
@@ -193,7 +202,7 @@ export function PeopleThread({
           onReact: m.is_deleted ? undefined : (emoji: string) => void toggle(m.id, emoji),
         };
       }),
-    [messages, user?.id, conversation.other_user_id, unsend, byMessage, toggle],
+    [messages, user?.id, report, unsend, byMessage, toggle],
   );
 
   const block = async () => {
@@ -213,8 +222,7 @@ export function PeopleThread({
       toast('Nothing from them to report yet');
       return;
     }
-    await reportMessage(last.id, conversation.other_user_id, 'Reported from the inbox');
-    toast.success('Reported', { description: 'Blocking them stops their messages right now.' });
+    await report(last.id);
   };
 
   const profileHref = `/audience/${conversation.other_user_id}`;

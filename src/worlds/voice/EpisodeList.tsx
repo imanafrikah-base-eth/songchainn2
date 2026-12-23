@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { EyeOff, Radio, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/context/AuthContext';
 import { useEpisodes, type WorldEpisode } from './useWorldVoice';
@@ -29,15 +30,23 @@ export function EpisodeList({ worldSlug, heading = 'Episodes' }: { worldSlug: st
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['world-episodes', worldSlug] });
   const hide = useMutation({
     mutationFn: async (ep: WorldEpisode) => {
-      await supabase.from('world_episodes' as never).update({ is_published: !ep.is_published, updated_at: new Date().toISOString() } as never).eq('id', ep.id);
+      const { data, error } = await supabase
+        .from('world_episodes' as never)
+        .update({ is_published: !ep.is_published, updated_at: new Date().toISOString() } as never)
+        .eq('id', ep.id)
+        .select('id');
+      if (error || !(data as unknown[] | null)?.length) throw new Error('not saved');
     },
     onSuccess: refresh,
+    onError: () => toast.error('That episode was not changed. Try again.'),
   });
   const remove = useMutation({
     mutationFn: async (ep: WorldEpisode) => {
-      await supabase.from('world_episodes' as never).delete().eq('id', ep.id);
+      const { data, error } = await supabase.from('world_episodes' as never).delete().eq('id', ep.id).select('id');
+      if (error || !(data as unknown[] | null)?.length) throw new Error('not deleted');
     },
     onSuccess: refresh,
+    onError: () => toast.error('That episode was not deleted. Try again.'),
   });
 
   const visible = episodes.filter((e) => e.audio_url && (e.is_published || e.host_id === user?.id));

@@ -20,10 +20,6 @@ const INTERNAL_HOSTS = new Set([
   'localhost',
   'songchainn.com',
   'www.songchainn.com',
-  // The first domain. Old links still belong to the app.
-  'songchainn.xyz',
-  'www.songchainn.xyz',
-  'beta.songchainn.xyz',
 ]);
 
 function isInternalUrl(raw: string): boolean {

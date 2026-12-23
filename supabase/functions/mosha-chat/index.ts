@@ -397,7 +397,7 @@ function safePrivatePath(path: string, uid: string): boolean {
 }
 
 /**
- * A link worth keeping: https on a public R2 bucket or songchainn.com (or the older songchainn.xyz), or (when
+ * A link worth keeping: https on a public R2 bucket or songchainn.com, or (when
  * a project host and uid are given) a signed link into the caller's own folder
  * of the attachments bucket.
  */
@@ -410,7 +410,7 @@ function isTrustedFileUrl(url: string, supabaseHost: string | null, uid: string 
   }
   if (u.protocol !== "https:" || u.username || u.password) return false;
   const host = u.hostname.toLowerCase();
-  if (host.endsWith(".r2.dev") || host === "songchainn.com" || host.endsWith(".songchainn.com") || host === "songchainn.xyz" || host.endsWith(".songchainn.xyz")) return true;
+  if (host.endsWith(".r2.dev") || host === "songchainn.com" || host.endsWith(".songchainn.com")) return true;
   return !!supabaseHost && !!uid && host === supabaseHost.toLowerCase() &&
     u.pathname.startsWith(`/storage/v1/object/sign/${ATTACH_BUCKET}/${uid}/`);
 }
@@ -1069,8 +1069,8 @@ async function liveContext(db: Db, token: string | null, page: string | null, ex
       return { text: lines.join("\n"), uid: null };
     }
     uid = user.id;
-    const [{ data: profile }, { data: artist }, { count: holdings }, { count: citizen }, { data: points }, { count: likes }, { data: memory }] = await Promise.all([
-      db.from("audience_profiles").select("display_name, username, gender, wallet_address, created_at, zora_handle").eq("user_id", uid).maybeSingle(),
+    const [{ data: profile }, { data: artist }, { count: holdings }, { count: citizen }, { data: points }, { count: likes }, { data: memory }, { data: own }] = await Promise.all([
+      db.from("audience_profiles").select("display_name, username, wallet_address, created_at, zora_handle").eq("user_id", uid).maybeSingle(),
       db.from("artist_accounts").select("artist_id, is_verified").eq("user_id", uid).maybeSingle(),
       db.from("song_holdings").select("song_id", { count: "exact", head: true }).eq("user_id", uid).gt("balance", 0),
       db.from("world_citizens").select("world_slug", { count: "exact", head: true }).eq("user_id", uid),
@@ -1079,9 +1079,10 @@ async function liveContext(db: Db, token: string | null, page: string | null, ex
       // "*" so this reads the structured columns once that migration is on,
       // and still reads notes alone before it.
       db.from("mosha_memory").select("*").eq("user_id", uid).maybeSingle(),
+      db.from("profile_private").select("gender").eq("user_id", uid).maybeSingle(),
     ]);
     const name = profile?.display_name || profile?.username || null;
-    const gender = profile?.gender as string | null | undefined;
+    const gender = own?.gender as string | null | undefined;
     const refer =
       gender === "woman" ? "she/her" : gender === "man" ? "he/him" : gender === "other" ? "they/them" : "not said (use you / they)";
     lines.push(`Signed in. Name: ${name ?? "not set yet"}. Refer to them as: ${refer}.`);

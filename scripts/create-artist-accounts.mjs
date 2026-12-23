@@ -66,7 +66,7 @@ function password() {
 const results = [];
 
 for (const artist of ARTISTS) {
-  const email = `${slug(artist.name)}@artists.songchainn.xyz`;
+  const email = `${slug(artist.name)}@artists.songchainn.com`;
   const pass = password();
   // A fresh client per artist: signUp sets the session on the client, and we do
   // not want artist N's session still attached when creating artist N+1.

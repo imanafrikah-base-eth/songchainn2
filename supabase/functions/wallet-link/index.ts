@@ -53,7 +53,7 @@ const publicClient = createPublicClient({
 
 const ALLOWED_ORIGINS = new Set<string>(
   (Deno.env.get("ALLOWED_ORIGINS") ??
-    "https://songchainn.com,https://www.songchainn.com,https://songchainn.xyz,https://app.songchainn.xyz,https://www.songchainn.xyz,https://beta.songchainn.xyz,http://localhost:5173,http://127.0.0.1:5173")
+    "https://songchainn.com,https://www.songchainn.com,http://localhost:5173,http://127.0.0.1:5173")
     .split(",").map((s) => s.trim()).filter(Boolean),
 );
 

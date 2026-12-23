@@ -14,9 +14,9 @@ import { createAppClient, viemConnector } from 'npm:@farcaster/auth-client';
 
 // SIWE domain allowlist — limited to prod hosts by default. To enable local
 // development, set ALLOWED_SIWE_DOMAINS in the edge fn env (CSV, e.g.
-// "songchainn.xyz,localhost:5173"). NEVER ship localhost in production env.
+// "songchainn.com,localhost:5173"). NEVER ship localhost in production env.
 const ALLOWED_DOMAINS = new Set<string>(
-  (Deno.env.get('ALLOWED_SIWE_DOMAINS') ?? 'songchainn.com,www.songchainn.com,songchainn.xyz,app.songchainn.xyz,www.songchainn.xyz')
+  (Deno.env.get('ALLOWED_SIWE_DOMAINS') ?? 'songchainn.com,www.songchainn.com')
     .split(',').map((s) => s.trim()).filter(Boolean),
 );
 
@@ -25,7 +25,7 @@ const MAX_AGE_MS = 10 * 60 * 1000;
 
 // quickAuth JWTs carry the mini-app host as `aud`. The app runs on several
 // hostnames (apex, www, app), so accept any of them.
-const EXPECTED_AUDIENCES = (Deno.env.get('FC_QUICKAUTH_AUDIENCE') ?? 'songchainn.com,www.songchainn.com,songchainn.xyz,www.songchainn.xyz,app.songchainn.xyz')
+const EXPECTED_AUDIENCES = (Deno.env.get('FC_QUICKAUTH_AUDIENCE') ?? 'songchainn.com,www.songchainn.com')
   .split(',').map((s) => s.trim()).filter(Boolean);
 
 // @farcaster/auth-client reads the Farcaster ID/Key registries on Optimism to
@@ -111,7 +111,7 @@ async function issueSupabaseSession(fid: number, metadata: Record<string, unknow
   // two as strangers. When a person has said (or the founder has said) that
   // both are them, the Farcaster ID points at the account they really use,
   // and coming in through Farcaster lands them there from then on.
-  let email = `fid-${fid}@farcaster.songchainn.xyz`;
+  let email = `fid-${fid}@farcaster.songchainn.com`;
   try {
     const { data: known } = await admin
       .from('farcaster_identities')

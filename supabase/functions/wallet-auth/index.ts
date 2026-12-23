@@ -28,8 +28,8 @@ const publicClient = createPublicClient({
 // SIWE domain allowlist. The domain line in a signed message is the only thing
 // binding that signature to this site, so anything on this list can spend a
 // signature a user produced here. Real deployments only.
-const PROD_DOMAINS = 'songchainn.com,www.songchainn.com,songchainn.xyz,www.songchainn.xyz,app.songchainn.xyz,beta.songchainn.xyz';
-const PROD_ORIGINS = 'https://songchainn.com,https://www.songchainn.com,https://songchainn.xyz,https://www.songchainn.xyz,https://app.songchainn.xyz,https://beta.songchainn.xyz';
+const PROD_DOMAINS = 'songchainn.com,www.songchainn.com';
+const PROD_ORIGINS = 'https://songchainn.com,https://www.songchainn.com';
 
 // Local development is opt-in and off unless someone deliberately sets
 // SIWE_ALLOW_LOCALHOST=true on this function. Localhost on the list means a
@@ -184,7 +184,7 @@ Deno.serve(async (req) => {
     if (!valid) return json(origin, { error: 'Signature verification failed' }, 401);
 
     // 5. Find-or-create Supabase user keyed by wallet address
-    const email = `wallet-${address.toLowerCase()}@wallet.songchainn.xyz`;
+    const email = `wallet-${address.toLowerCase()}@wallet.songchainn.com`;
 
     const { error: createErr } = await admin.auth.admin.createUser({
       email,

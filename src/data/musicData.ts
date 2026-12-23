@@ -3627,7 +3627,7 @@ export const ARTISTS: Artist[] = [
   {
     id: '3',
     name: 'IMan Afrikah',
-    bio: 'A pioneer of the Zambian music scene, IMan Afrikah creates timeless melodies that resonate across borders. Their music is a journey through sound and emotion.',
+    bio: 'I write it, produce it, mix it. Reggae, dancehall, trap. 100+ songs deep. I built $ongChainn so artists own their music. Music people need to hear.',
     location: 'Zambia',
     townSquare: 'Livingstone Town Square',
     profileImage: 'https://pub-221dc60ecc5143e3b28d9d2bfa2cbee0.r2.dev/file_0000000077c8722f8f65c9d1abd8bca1-2.png',

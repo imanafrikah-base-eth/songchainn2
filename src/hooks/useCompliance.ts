@@ -45,7 +45,7 @@ export function useCompliance() {
     queryFn: async (): Promise<ComplianceState> => {
       const [{ data: profile }, { data: actions }] = await Promise.all([
         supabase
-          .from('audience_profiles')
+          .from('profile_private' as never)
           .select('date_of_birth, age_confirmed_at')
           .eq('user_id', user!.id)
           .maybeSingle(),

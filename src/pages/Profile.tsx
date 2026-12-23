@@ -242,7 +242,7 @@ export default function Profile() {
   const [location, setLocation] = useState(audienceProfile?.location || '');
   const [websiteUrl, setWebsiteUrl] = useState(((audienceProfile as any)?.website_url || (audienceProfile as any)?.website || '') as string);
   const [xProfileLink, setXProfileLink] = useState(audienceProfile?.twitter_url || audienceProfile?.x_profile_link || '');
-  const [baseProfileLink, setBaseProfileLink] = useState(audienceProfile?.base_profile_link || audienceProfile?.wallet_address || '');
+  const [baseProfileLink, setBaseProfileLink] = useState(audienceProfile?.base_profile_link || '');
   const [interests, setInterests] = useState((((audienceProfile as any)?.interests || (audienceProfile as any)?.genre || '') as string));
   const [artistLinks, setArtistLinks] = useState<ArtistLinks>(() => readArtistLinks(audienceProfile));
   const [bookingEmail, setBookingEmail] = useState(((audienceProfile as any)?.booking_email || '') as string);
@@ -274,7 +274,7 @@ export default function Profile() {
       setLocation(audienceProfile.location || '');
       setWebsiteUrl(((audienceProfile as any)?.website_url || (audienceProfile as any)?.website || '') as string);
       setXProfileLink(audienceProfile.twitter_url || audienceProfile.x_profile_link || '');
-      setBaseProfileLink(audienceProfile.base_profile_link || audienceProfile.wallet_address || '');
+      setBaseProfileLink(audienceProfile.base_profile_link || '');
       setInterests((((audienceProfile as any)?.interests || (audienceProfile as any)?.genre || '') as string));
       setArtistLinks(readArtistLinks(audienceProfile));
       setBookingEmail(((audienceProfile as any)?.booking_email || '') as string);
@@ -456,7 +456,7 @@ export default function Profile() {
     if (nextUsername && !USERNAME_PATTERN.test(nextUsername)) {
       nextErrors.username = 'Use lowercase letters, numbers, periods, or underscores.';
     }
-    if (nextBio.length > 160) nextErrors.bio = 'Bio must be 160 characters or less.';
+    if (nextBio.length > 500) nextErrors.bio = 'Bio must be 500 characters or less.';
     if (nextLocation.length > 80) nextErrors.location = 'Location must be 80 characters or less.';
     if (nextInterests.length > 120) nextErrors.interests = 'Interests must be 120 characters or less.';
 
@@ -551,7 +551,6 @@ export default function Profile() {
         website: nextWebsite,
         twitter_url: nextXLink,
         x_profile_link: nextXLink,
-        wallet_address: trimOrNull(nextBaseLink),
         base_profile_link: trimOrNull(nextBaseLink),
         interests: trimOrNull(nextInterests),
         genre: trimOrNull(nextInterests),
@@ -1088,13 +1087,13 @@ export default function Profile() {
                   id="profile-bio"
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="Tell people who you are in 160 characters."
-                  maxLength={160}
+                  placeholder="Tell people who you are."
+                  maxLength={500}
                   rows={4}
                 />
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-destructive">{fieldErrors.bio || ''}</span>
-                  <span className="text-muted-foreground">{bio.trim().length}/160</span>
+                  <span className="text-muted-foreground">{bio.trim().length}/500</span>
                 </div>
               </div>
 
@@ -1133,12 +1132,12 @@ export default function Profile() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="profile-base">Base Link / Wallet</Label>
+                <Label htmlFor="profile-base">Base name or link</Label>
                 <Input
                   id="profile-base"
                   value={baseProfileLink}
                   onChange={(e) => setBaseProfileLink(e.target.value)}
-                  placeholder="example.base.eth or 0x..."
+                  placeholder="example.base.eth"
                 />
               </div>
 
