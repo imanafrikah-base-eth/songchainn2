@@ -55,7 +55,7 @@ export default async function handler(req: any, res: any) {
     Object.keys(ARTIST_META).find((k) => slugOf(ARTIST_META[k].name) === slugParam) ||
     "";
 
-  const logoUrl = "https://songchainn.com/songchainn-logo.webp";
+  const logoUrl = "https://www.songchainn.com/songchainn-logo.webp";
   let name = "";
   let picture = "";
 
@@ -110,8 +110,8 @@ export default async function handler(req: any, res: any) {
   // The address people share is the artist's name, never the catalog number.
   const artistUrl =
     name !== "$ongChainn" && slugOf(name)
-      ? `https://songchainn.com/${slugOf(name)}`
-      : `https://songchainn.com/artist/${id}`;
+      ? `https://www.songchainn.com/${slugOf(name)}`
+      : `https://www.songchainn.com/artist/${id}`;
 
   const description = `${name}, straight from the artist on $ongChainn. Stream free, hold the records you love.`;
 

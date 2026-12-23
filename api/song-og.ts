@@ -414,7 +414,7 @@ export default async function handler(req: any, res: any) {
     return;
   }
 
-  const logoUrl = "https://songchainn.com/songchainn-logo.webp";
+  const logoUrl = "https://www.songchainn.com/songchainn-logo.webp";
 
   // The founding catalog ships its artwork with the app, the same picture the
   // song page shows.
@@ -456,7 +456,7 @@ export default async function handler(req: any, res: any) {
   const nameSlug = artist ? slugOf(leadArtist(artist)) : "";
   const titleSlug = songSlug || (meta ? foundingSlug(id) : title !== "$ongChainn" ? slugOf(title) : "");
   const songUrl =
-    nameSlug && titleSlug ? `https://songchainn.com/${nameSlug}/${titleSlug}` : `https://songchainn.com/song/${id}`;
+    nameSlug && titleSlug ? `https://www.songchainn.com/${nameSlug}/${titleSlug}` : `https://www.songchainn.com/song/${id}`;
 
   const displayTitle = artist ? `${title} · ${artist}` : title;
   const description = artist
