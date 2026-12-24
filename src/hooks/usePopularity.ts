@@ -236,6 +236,7 @@ function ensurePopularityChannel(queryClient: ReturnType<typeof useQueryClient>)
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'liked_songs' }, () => {
       queryClient.invalidateQueries({ queryKey: ['song-popularity'] });
+      queryClient.invalidateQueries({ queryKey: ['recently-liked-songs'] });
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'liked_artists' }, () => {
       queryClient.invalidateQueries({ queryKey: ['artist-follower-counts'] });
@@ -429,6 +430,42 @@ export function useTodayHotSongs(limit = 10) {
     error: query.error,
     refetch: query.refetch,
   };
+}
+
+/** How many of the newest likes are read to find a few different songs. */
+const RECENT_LIKES_READ = 100;
+
+/**
+ * Songs in the order they were last liked by anyone, newest first, each song
+ * once. Refreshes the moment a like lands or is taken back, through the shared
+ * realtime channel; returning to the tab catches up on anything missed.
+ */
+export function useRecentlyLikedSongs() {
+  usePopularityRealtime();
+  const { songs } = useMergedCatalog();
+
+  const query = useQuery({
+    queryKey: ['recently-liked-songs'],
+    queryFn: async (): Promise<string[]> => {
+      const { data, error } = await supabase
+        .from('liked_songs')
+        .select('song_id')
+        .order('created_at', { ascending: false })
+        .limit(RECENT_LIKES_READ);
+      if (error) throw error;
+      return [...new Set((data ?? []).map((row) => String(row.song_id)))];
+    },
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+  });
+
+  return useMemo(() => {
+    const byId = new Map(songs.map((s) => [String(s.id), s]));
+    return (query.data ?? []).flatMap((id): Song[] => {
+      const song = byId.get(id);
+      return song ? [song] : [];
+    });
+  }, [query.data, songs]);
 }
 
 export interface WeeklyTopSong {

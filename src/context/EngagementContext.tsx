@@ -510,6 +510,7 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
         }
         // Immediately refresh global like counts without waiting for realtime
         queryClient.invalidateQueries({ queryKey: ['song-popularity'] });
+        queryClient.invalidateQueries({ queryKey: ['recently-liked-songs'] });
       }
     } catch (error) {
       // Revert optimistic update

@@ -2,14 +2,14 @@ import { songPath } from '@/lib/slugRoutes';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { ArtistName } from '@/components/ArtistName';
 import { Link } from 'react-router-dom';
-import { Headphones, Users, ArrowRight, Music, Coins, Flame, Globe, Lock, Plus, Play, Pause, Disc3, Info, Swords, Sparkles } from 'lucide-react';
+import { Headphones, Users, ArrowRight, Music, CalendarDays, Coins, Flame, Globe, Lock, Plus, Play, Pause, Disc3, Info, Swords, Sparkles } from 'lucide-react';
 import { CATALOGS, SONGS, type Catalog, type Song, buildCatalogs } from '@/data/musicData';
 import { artistPath } from '@/lib/slugRoutes';
-import { cn, compactCount } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { thumb } from '@/lib/img';
 import { ScrollRail } from '@/components/ScrollRail';
 import { NowPlayingBars } from '@/components/NowPlayingBars';
-import { useRankedArtists, useTodayHotSongs, useWeeklyTopSongs } from '@/hooks/usePopularity';
+import { useRankedArtists, useRecentlyLikedSongs, useTodayHotSongs, useWeeklyTopSongs } from '@/hooks/usePopularity';
 import { usePublishedCatalog } from '@/hooks/usePublishedCatalog';
 import { catalogEarnedPlacement, earnedPlacement, indexSongs } from '@/lib/placement';
 import { useAuth } from '@/context/AuthContext';
@@ -21,10 +21,11 @@ import { useSocial } from '@/hooks/useSocial';
 import { useNotifications } from '@/hooks/useNotifications';
 import { supabase } from '@/integrations/supabase/client';
 import { SongCard } from '@/components/SongCard';
+import { RecentlyLiked } from '@/components/RecentlyLiked';
+import { SongChart, type ChartRow } from '@/components/SongChart';
 import { Navigation } from '@/components/Navigation';
 import { AudioPlayer } from '@/components/AudioPlayer';
 import { WorldMusicRow } from '@/components/WorldMusicRow';
-import { Hint } from '@/components/Hint';
 import { AnimatedBackground } from '@/components/ui/animated-background';
 import { DownloadAppBanner } from '@/components/DownloadAppBanner';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
@@ -200,7 +201,6 @@ export default function Home() {
   const { data: todayHotSongs = [], isPlaceholderData: hotStillComing } = useTodayHotSongs(10);
   // Twice what is shown, because the front store filter comes off the top.
   const { data: weeklyTopSongs, isLoading: weeklyLoading, isError: weeklyFailed } = useWeeklyTopSongs(20);
-  const [chartView, setChartView] = useState<'today' | 'week'>('today');
   const { playlists, createPlaylist, addSongsToPlaylist, likedArtists } = useAudienceInteractions();
   const { toast } = useToast();
   const { createPost } = useSocial();
@@ -282,25 +282,25 @@ export default function Home() {
     () => todayHotSongs.filter(({ song }) => earnedPlacement(song) && songOnFront(song)),
     [todayHotSongs, songOnFront],
   );
-  // One chart, two clocks: today's count since midnight, or the last seven days.
-  const isWeekly = chartView === 'week';
-  const chartSongs = useMemo(
-    () =>
-      isWeekly
-        ? weeklyTopSongs
-            .filter(({ song }) => earnedPlacement(song) && songOnFront(song))
-            .slice(0, 10)
-            .map(({ song, playsWeek }) => ({ song, count: playsWeek }))
-        : hotTodaySongs.map(({ song, playsToday }) => ({ song, count: playsToday })),
-    [isWeekly, weeklyTopSongs, hotTodaySongs, songOnFront],
+  // The last three songs anyone liked, by front store artists. A rough mix counts: the hearts put it here.
+  const likedLately = useRecentlyLikedSongs();
+  const recentlyLiked = useMemo(
+    () => likedLately.filter((song) => songOnFront(song)).slice(0, 3),
+    [likedLately, songOnFront],
   );
-  const chartEmptyLine = !isWeekly
-    ? 'No streams yet today. Press play on anything and it starts the chart.'
-    : weeklyLoading
-      ? 'Loading the weekly chart.'
-      : weeklyFailed
-        ? 'The weekly chart is not loading right now. Try again in a moment.'
-        : 'No streams in the last seven days yet.';
+  // Two charts, both always on screen: today's count since midnight, and the last seven days.
+  const todayRows = useMemo(
+    () => hotTodaySongs.map(({ song, playsToday }) => ({ song, count: playsToday })),
+    [hotTodaySongs],
+  );
+  const weekRows = useMemo(
+    () =>
+      weeklyTopSongs
+        .filter(({ song }) => earnedPlacement(song) && songOnFront(song))
+        .slice(0, 10)
+        .map(({ song, playsWeek }) => ({ song, count: playsWeek })),
+    [weeklyTopSongs, songOnFront],
+  );
   // The page opens on one record at size rather than on copy about the app.
   // Newest release first, then whatever is hottest, then anything at all: Home
   // must never open on an empty frame.
@@ -402,10 +402,10 @@ export default function Home() {
   // number one, which reads as a flash.
   const heroFeature = useSettledHero(heroPick, !hotStillComing && !catalogLoading);
 
-  const handlePlayChart = useCallback(() => {
-    const queueSongs = chartSongs.map((entry) => entry.song);
+  const handlePlayChart = useCallback((rows: ChartRow[]) => {
+    const queueSongs = rows.map((entry) => entry.song);
     if (queueSongs.length) playQueue(queueSongs);
-  }, [playQueue, chartSongs]);
+  }, [playQueue]);
 
   const handlePlayHero = useCallback(() => {
     if (!heroFeature) return;
@@ -623,88 +623,42 @@ export default function Home() {
         )}
 
         <div className="space-y-8 sm:space-y-12">
-          {/* The chart, numbered, with the count that ranked each song beside it.
-              Hot Today counts since midnight; the Weekly Chart counts the last
-              seven days and is the list Sparkz ranks on too. */}
-          <section aria-labelledby="hot-today-heading">
-            <div className="mb-3 sm:mb-4 flex items-end justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <Flame className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-                  <h2 id="hot-today-heading" className="font-heading text-xl sm:text-2xl font-semibold text-foreground">
-                    {isWeekly ? 'Weekly Chart' : 'Hot Today'}
-                  </h2>
-                  <Hint label={isWeekly ? 'What the Weekly Chart means' : 'What Hot Today means'}>
-                    {isWeekly
-                      ? 'The songs played most across SONGCHAINN in the last seven days. The order is set every midnight and holds all day, so today counts from tomorrow.'
-                      : 'The songs played most across SONGCHAINN since midnight. It starts empty every night and fills through the day, so a record released this morning can be number one by evening.'}
-                  </Hint>
-                </div>
-                <p className="mt-1 flex items-center gap-1.5 text-xs sm:text-sm text-muted-foreground">
-                  {!isWeekly && (
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60 motion-reduce:hidden" />
-                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
-                    </span>
-                  )}
-                  {isWeekly ? 'Top 10 of the last seven days' : 'Top 10, counting live since midnight'}
-                </p>
-              </div>
-              {chartSongs.length > 0 && (
-                <Button size="sm" className="h-10 flex-shrink-0 rounded-full px-4 text-xs" onClick={handlePlayChart}>
-                  <Play className="mr-1.5 h-3.5 w-3.5 fill-current" />
-                  Play all
-                </Button>
-              )}
-            </div>
-            <div role="group" aria-label="Chart period" className="mb-3 inline-flex rounded-full border border-border p-1">
-              {([['today', 'Today'], ['week', 'This week']] as const).map(([view, label]) => (
-                <button
-                  key={view}
-                  type="button"
-                  aria-pressed={chartView === view}
-                  onClick={() => setChartView(view)}
-                  className={cn(
-                    'min-h-10 rounded-full px-4 text-xs font-medium transition-colors',
-                    chartView === view ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {chartSongs.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground">
-                {chartEmptyLine}
-              </p>
-            ) : (
-              <ol className={cn('grid gap-x-6 gap-y-1', chartSongs.length > 5 && 'lg:grid-cols-2 lg:grid-flow-col lg:grid-rows-[repeat(5,auto)]')}>
-                {chartSongs.map(({ song, count }, index) => {
-                  const isOn = playerState?.currentSong?.id === song.id;
-                  return (
-                    <li key={song.id} className="flex items-center gap-1 sm:gap-2">
-                      <div className="flex w-9 sm:w-11 flex-shrink-0 flex-col items-center leading-none">
-                        <span
-                          className={cn(
-                            'font-heading text-2xl sm:text-3xl font-bold tabular-nums',
-                            isOn ? 'text-primary' : index < 3 ? 'text-foreground' : 'text-muted-foreground/70',
-                          )}
-                        >
-                          {index + 1}
-                        </span>
-                        <span className="mt-1 text-[9px] sm:text-[10px] tabular-nums text-muted-foreground" title={`${count} ${count === 1 ? 'play' : 'plays'} ${isWeekly ? 'in the last seven days' : 'today'}`}>
-                          {compactCount(count)} {!isWeekly ? 'today' : count === 1 ? 'play' : 'plays'}
-                        </span>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <SongCard song={song} index={index} variant="compact" />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
+          {/* Both charts at once, so neither hides the other: side by side where
+              there is room, one under the other on a phone. The Weekly Chart is
+              the list Sparkz ranks on too. */}
+          <div className="grid gap-8 lg:grid-cols-2">
+            <SongChart
+              id="hot-today"
+              title="Hot Today"
+              icon={Flame}
+              live
+              line="Plays since midnight, counting live"
+              hint="The songs played most across SONGCHAINN since midnight. It starts empty every night and fills through the day, so a record released this morning can be number one by evening."
+              rows={todayRows}
+              emptyLine="No streams yet today. Press play on anything and it starts the chart."
+              playingSongId={playerState?.currentSong?.id}
+              onPlayAll={() => handlePlayChart(todayRows)}
+            />
+            <SongChart
+              id="weekly-chart"
+              title="Weekly Chart"
+              icon={CalendarDays}
+              line="Plays in the last seven days"
+              hint="The songs played most across SONGCHAINN in the last seven days. The order is set every midnight and holds all day, so today counts from tomorrow."
+              rows={weekRows}
+              emptyLine={
+                weeklyLoading
+                  ? 'Loading the weekly chart.'
+                  : weeklyFailed
+                    ? 'The weekly chart is not loading right now. Try again in a moment.'
+                    : 'No streams in the last seven days yet.'
+              }
+              playingSongId={playerState?.currentSong?.id}
+              onPlayAll={() => handlePlayChart(weekRows)}
+            />
+          </div>
+
+          <RecentlyLiked songs={recentlyLiked} />
 
           {showCatalogSkeleton && (
             <section aria-busy="true" aria-label="Loading new releases">
