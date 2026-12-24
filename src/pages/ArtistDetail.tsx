@@ -923,20 +923,16 @@ export default function ArtistDetail({ artistIdOverride }: { artistIdOverride?: 
               <div className="flex flex-wrap items-start gap-3 sm:flex-nowrap sm:gap-4 mb-2">
                 <div className="w-full min-w-0 sm:w-auto sm:flex-1">
                   {isOwner && isEditingProfile ? (
-                    <div className="flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full ${isArtistOnline ? 'bg-green-500' : 'bg-muted'}`} />
-                      <Input
-                        value={profileNameDraft}
-                        onChange={(e) => setProfileNameDraft(e.target.value)}
-                        maxLength={50}
-                        className="font-heading text-2xl md:text-4xl font-bold"
-                        disabled={isSavingProfile}
-                      />
-                    </div>
+                    <Input
+                      value={profileNameDraft}
+                      onChange={(e) => setProfileNameDraft(e.target.value)}
+                      maxLength={50}
+                      className="font-heading text-2xl md:text-4xl font-bold"
+                      disabled={isSavingProfile}
+                    />
                   ) : (
                     <h1 className="font-heading text-3xl sm:text-4xl font-bold text-foreground min-w-0">
                       <span className="inline-flex max-w-full min-w-0 items-center gap-2">
-                        <span className={`w-2 h-2 rounded-full ${isArtistOnline ? 'bg-green-500' : 'bg-muted'}`} />
                         <span className="truncate">{displayName}</span>
                         {isNewArtist && (
                           <span className="px-2 py-1 rounded-full bg-primary text-primary-foreground text-xs font-bold">
