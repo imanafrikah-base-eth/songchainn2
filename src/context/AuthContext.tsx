@@ -191,14 +191,6 @@ function buildFcUserAndProfile(fc: { fid: number; username?: string; displayName
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-function shouldRequireOnboardingFromStorage() {
-  try {
-    return localStorage.getItem('songchainn_needs_onboarding') === '1';
-  } catch {
-    return false;
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const fcBoot = loadFcUserFromStorage();
   const fbBoot = fcBoot.user ? { user: null, profile: null } : loadFbUserFromStorage();
@@ -215,12 +207,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** The account the roles on screen belong to (or are being read for). */
   const rolesForRef = React.useRef<string | null>(null);
   const [audienceProfile, setAudienceProfile] = useState<AudienceProfile | null>(bootProfile);
-  const [needsOnboarding, setNeedsOnboarding] = useState(bootUser ? false : shouldRequireOnboardingFromStorage());
+  // Starts false on every load. Only a profile read that came back can say
+  // onboarding is unfinished; a flag kept in the browser once held on to a
+  // wrong answer and showed finished artists the sign-up form again.
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [needsName, setNeedsName] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
   const [isWalletDetected, setIsWalletDetected] = useState(false);
   const userRef = React.useRef(user);
   useEffect(() => { userRef.current = user; }, [user]);
+  /** The newest profile read. An older one that answers late is ignored. */
+  const profileReadRef = React.useRef(0);
 
   // A wallet connected anywhere in the app shows up here at once, so the top
   // bar changes the moment it happens rather than on the next reload.
@@ -329,79 +326,67 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    // Same 8-second guard as bootstrap. Without it a profile read that stalls
-    // on a slow connection left the whole app on a spinner with no error and
-    // nothing to tap; with it, the cached profile takes over and the person
-    // keeps moving.
-    const { data: profileData, error: profileError } = await Promise.race([
-      supabase.from('audience_profiles').select('*').eq('user_id', user.id).maybeSingle(),
-      new Promise<{ data: null; error: Error }>((resolve) =>
-        setTimeout(() => resolve({ data: null, error: new Error('profile:timeout') }), 8000),
-      ),
-    ]);
-    const fallbackName =
-      (user.email ? user.email.split('@')[0] : null) ||
-      (user.user_metadata?.full_name as string | undefined) ||
-      'Listener';
+    // An account that has since been swapped out must not cancel the read of
+    // the one that replaced it.
+    if (userRef.current && userRef.current.id !== user.id) return;
+    const readId = ++profileReadRef.current;
+    const isCurrent = () => profileReadRef.current === readId && userRef.current?.id === user.id;
 
-    if (profileError) {
-      const cached = getProfile(user.id);
-      if (cached) {
-        setAudienceProfile(cached);
-        const completed = (cached as any).onboarding_completed === true;
-        setNeedsOnboarding(!completed);
-        setNeedsName(completed && !profileHasRealName(cached as any, user.email));
-        try {
-          localStorage.setItem('songchainn_needs_onboarding', completed ? '0' : '1');
-        } catch {
-          void 0;
-        }
-      } else {
-        setAudienceProfile(null);
-        setNeedsOnboarding(true);
-        setNeedsName(false);
-        try {
-          localStorage.setItem('songchainn_needs_onboarding', '1');
-        } catch {
-          void 0;
-        }
+    const apply = (profileData: any | null) => {
+      setAudienceProfile(profileData);
+      if (profileData) {
+        // The wallet the person is actually using, read back on every load.
+        // Without this the app asked them to connect one they already had.
+        if (profileData.wallet_address) setWalletAddress(profileData.wallet_address);
+        upsertProfile(profileData);
       }
-      return;
-    }
-
-    if (profileData) {
-      setAudienceProfile(profileData as any);
-      // The wallet the person is actually using, read back on every load.
-      // Without this the app asked them to connect one they already had.
-      const saved = (profileData as any).wallet_address as string | null | undefined;
-      if (saved) setWalletAddress(saved);
-      upsertProfile(profileData as any);
       // A profile with any name set means onboarding was already done (handles rows
       // created before the onboarding_completed column existed).
-      const hasName = Boolean((profileData as any).profile_name);
-      const completed = (profileData as any).onboarding_completed === true || hasName;
-      const needsOnboardingFlag = !completed;
-      setNeedsOnboarding(needsOnboardingFlag);
+      const completed = Boolean(profileData && (profileData.onboarding_completed === true || profileData.profile_name));
+      setNeedsOnboarding(!completed);
       // Onboarding done but the name is an email, a wallet handle or empty:
       // ask for a name only, not the whole form again. Onboarding itself
       // refuses those names, so a new account never reaches this step.
-      setNeedsName(completed && !profileHasRealName(profileData as any, user.email));
+      setNeedsName(completed && !profileHasRealName(profileData, user.email));
       try {
-        localStorage.setItem('songchainn_needs_onboarding', needsOnboardingFlag ? '1' : '0');
+        localStorage.setItem('songchainn_needs_onboarding', completed ? '0' : '1');
       } catch {
         void 0;
       }
-      return;
-    }
+    };
 
-    setAudienceProfile(null);
-    setNeedsOnboarding(true);
-    setNeedsName(false);
-    try {
-      localStorage.setItem('songchainn_needs_onboarding', '1');
-    } catch {
-      void 0;
-    }
+    // No answer is not "new here". A slow line used to send artists with a
+    // finished profile back to onboarding (7ROO7H, 26 Dec 2026), so until the
+    // server answers, the person keeps moving on the profile we last saved and
+    // the read carries on behind them.
+    const carryOn = () => {
+      if (!isCurrent()) return;
+      const cached = getProfile(user.id);
+      setAudienceProfile((prev) => (prev?.user_id === user.id ? prev : cached));
+    };
+
+    const read = async () => {
+      for (let attempt = 0; attempt < 6 && isCurrent(); attempt += 1) {
+        const { data, error } = await supabase
+          .from('audience_profiles')
+          .select('*')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (!isCurrent()) return;
+        if (!error) {
+          apply(data);
+          return;
+        }
+        carryOn();
+        await new Promise((r) => setTimeout(r, Math.min(2000 * 2 ** attempt, 30000)));
+      }
+    };
+
+    // Callers wait 8 seconds at most. The read itself is never thrown away.
+    await Promise.race([
+      read(),
+      new Promise<void>((resolve) => setTimeout(() => { carryOn(); resolve(); }, 8000)),
+    ]);
   }, [user]);
 
   useEffect(() => {
@@ -568,9 +553,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUser({ id: u.id, email: u.email, user_metadata: u.user_metadata as any });
       await refreshRoles(u.id);
-      setIsArtist(false);
-      setArtistId(null);
-      setIsVerifiedArtist(false);
       setWalletAddress(address);
       // refreshProfile via useEffect will determine onboarding status for this user
       await refreshProfile();
@@ -592,9 +574,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUser({ id: u.id, email: u.email, user_metadata: u.user_metadata as any });
       await refreshRoles(u.id);
-      setIsArtist(false);
-      setArtistId(null);
-      setIsVerifiedArtist(false);
       setNeedsOnboarding(true);
       try {
         localStorage.setItem('songchainn_needs_onboarding', '1');
@@ -622,9 +601,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUser({ id: u.id, email: u.email, user_metadata: u.user_metadata as any });
       await refreshRoles(u.id);
-      setIsArtist(false);
-      setArtistId(null);
-      setIsVerifiedArtist(false);
       // Returning users land on home; the user-change effect triggers refreshProfile
       // which will set needsOnboarding=true only if their profile is genuinely incomplete.
       setNeedsOnboarding(false);
@@ -660,9 +636,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUser({ id: u.id, email: u.email, user_metadata: u.user_metadata as any });
       await refreshRoles(u.id);
-      setIsArtist(false);
-      setArtistId(null);
-      setIsVerifiedArtist(false);
       if (isNewUser) {
         setNeedsOnboarding(true);
         try { localStorage.setItem('songchainn_needs_onboarding', '1'); } catch { void 0; }
@@ -696,9 +669,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUser({ id: u.id, email: u.email, user_metadata: u.user_metadata as any });
       await refreshRoles(u.id);
-      setIsArtist(false);
-      setArtistId(null);
-      setIsVerifiedArtist(false);
       if (isNewUser) {
         setNeedsOnboarding(true);
         try { localStorage.setItem('songchainn_needs_onboarding', '1'); } catch { void 0; }
@@ -782,9 +752,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ]);
 
     setUser({ id: u.id, email: u.email, user_metadata: u.user_metadata as any });
-    setIsArtist(false);
-    setArtistId(null);
-    setIsVerifiedArtist(false);
     setNeedsOnboarding(false);
     try { localStorage.setItem('songchainn_needs_onboarding', '0'); } catch { void 0; }
   }, [refreshRoles]);
@@ -921,7 +888,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               setUser({ id: u.id, email: u.email, user_metadata: u.user_metadata as any });
               setAudienceProfile((kept ?? profileData) as any);
               await refreshRoles(u.id);
-              setIsArtist(false); setArtistId(null); setIsVerifiedArtist(false);
               setNeedsOnboarding(false);
               try { localStorage.setItem('songchainn_needs_onboarding', '0'); } catch { void 0; }
               return { error: null };
