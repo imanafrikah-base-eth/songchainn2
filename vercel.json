@@ -35,6 +35,13 @@
       }
     ]
   },
+  "redirects": [
+    {
+      "source": "/imanafrikah",
+      "destination": "/iman-afrikah",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/",
