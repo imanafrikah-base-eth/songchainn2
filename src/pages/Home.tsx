@@ -643,8 +643,8 @@ export default function Home() {
               id="weekly-chart"
               title="Weekly Chart"
               icon={CalendarDays}
-              line="Plays in the last seven days"
-              hint="The songs played most across SONGCHAINN in the last seven days. The order is set every midnight and holds all day, so today counts from tomorrow."
+              line="Last seven days and today, counting live"
+              hint="The songs played most across SONGCHAINN in the last seven days and today. Every play counts as it happens, and the oldest day drops off at midnight."
               rows={weekRows}
               emptyLine={
                 weeklyLoading

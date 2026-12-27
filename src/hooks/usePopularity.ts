@@ -338,6 +338,8 @@ export function useProfilePopularity() {
 
 /** How often the day's counts are read again. Hot Today is a day's story, not a ticker. */
 const HOT_TODAY_REFRESH_MS = 5 * 60 * 1000;
+/** The Weekly Chart follows plays as they land. */
+const WEEKLY_REFRESH_MS = 60 * 1000;
 
 /**
  * Hot Today: what the whole of SONGCHAINN has played since midnight CAT,
@@ -475,8 +477,9 @@ export interface WeeklyTopSong {
 }
 
 /**
- * The Weekly Chart: most played in the seven days that ended at the last
- * midnight CAT, so the order holds still all day and changes at midnight.
+ * The Weekly Chart: most played today and in the seven days before it, so a
+ * play moves the chart when it happens, not at midnight (founder, 27 Dec 2026).
+ * Old days drop off at midnight CAT.
  *
  * Sparkz ranks on the same daily_top_songs (through /feed/signal.json). The
  * database's order is kept as it comes, ties included. That function pads a
@@ -499,8 +502,8 @@ export function useWeeklyTopSongs(limit = 10) {
         .map((row) => ({ songId: String(row.song_id), playsWeek: Number(row.plays_week) || 0 }))
         .filter((row) => row.playsWeek > 0);
     },
-    staleTime: HOT_TODAY_REFRESH_MS,
-    refetchInterval: HOT_TODAY_REFRESH_MS,
+    staleTime: WEEKLY_REFRESH_MS,
+    refetchInterval: WEEKLY_REFRESH_MS,
     placeholderData: keepPreviousData,
   });
 

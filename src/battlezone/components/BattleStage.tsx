@@ -6,6 +6,7 @@ import { buildClock } from "@/battlezone/lib/battleStages";
 import { durationFromUrl } from "@/battlezone/lib/songDuration";
 import { getBattleAudioElement, setBattleAudioBlocked } from "@/battlezone/lib/audioUnlock";
 import { battleListenGroup } from "@/lib/listenGroup";
+import { recordPlay } from "@/lib/playOutbox";
 
 /**
  * The battle stage: the battle's songs play here for EVERYONE in the room, on
@@ -133,20 +134,13 @@ function countBattleStream(track: ScheduledTrack, battleId: string, counted: Set
   if (counted.has(track.key)) return;
   counted.add(track.key);
   void supabase.auth.getUser().then(({ data }) => {
-    const userId = data?.user?.id ?? null;
-    void supabase
-      .from("song_analytics")
-      .insert({
-        event_type: "play",
-        song_id: track.id,
-        user_id: userId,
-        source: "battle",
-        group_key: battleListenGroup(battleId, track.key),
-      } as never)
-      .then(({ error }) => {
-        // A refused listen is not worth a word to the person watching a battle.
-        if (error) counted.delete(track.key);
-      });
+    // Kept on the device until it lands, like every other play.
+    void recordPlay({
+      song_id: track.id,
+      user_id: data?.user?.id ?? null,
+      source: "battle",
+      group_key: battleListenGroup(battleId, track.key),
+    });
   });
 }
 

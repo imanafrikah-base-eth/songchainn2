@@ -6,6 +6,7 @@ import { broadcastCountDelta } from '@/hooks/usePopularity';
 import { geoSync, prefetchGeo } from '@/lib/geo';
 import { playSourceNow } from '@/lib/playSource';
 import { listenGroupNow } from '@/lib/listenGroup';
+import { adoptOldOfflinePlays, flushPlays, recordPlay } from '@/lib/playOutbox';
 import { useSafePlayerState, useSafePlayerTime } from '@/context/PlayerContext';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
@@ -30,7 +31,6 @@ interface EngagementContextType {
   totalPlays: number;
   likedSongs: Set<string>;
   addPlay: (songId: string) => void;
-  addOfflinePlay: (songId: string, durationSeconds: number) => void;
   toggleLike: (songId: string) => void;
   isLiked: (songId: string) => boolean;
   getPointsBreakdown: () => PointsBreakdown;
@@ -55,7 +55,6 @@ const ENGAGEMENT_NOOP: EngagementContextType = {
   totalPlays: 0,
   likedSongs: new Set<string>(),
   addPlay: () => {},
-  addOfflinePlay: () => {},
   toggleLike: () => {},
   isLiked: () => false,
   getPointsBreakdown: () => ({ listening: 0, likes: 0, streak: 0, total: 0 }),
@@ -67,8 +66,7 @@ const POINTS_PER_LIKE = 1;
 const STREAK_BONUS = 5;
 
 // A stream counts only after 30 seconds of real playback — the rule Spotify and
-// the other major DSPs use. Shared by the online player and the offline sync so
-// the two can't drift apart and let short plays in through the back door.
+// the other major DSPs use.
 export const PLAY_THRESHOLD_SECONDS = 30;
 
 const PLAY_DEDUPE_WINDOW_MS = 30_000;
@@ -83,13 +81,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * the person tapping and stops the room being spammed.
  */
 const PULSE_DEDUPE_WINDOW_MS = 3000;
-const OFFLINE_PLAYS_KEY = 'songchainn_offline_plays_v1';
-
-interface OfflinePlay {
-  songId: string;
-  timestamp: number;
-  durationSeconds: number;
-}
+/** A counted song heard from inside its first seconds is a new play of it. */
+const REPLAY_FROM_SECONDS = 10;
+/** How often plays that did not land are sent again. */
+const PLAY_RETRY_MS = 60_000;
 
 export function EngagementProvider({ children }: { children: ReactNode }) {
   const { user, isLoading: isAuthLoading } = useAuth();
@@ -119,7 +114,6 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
   const [isInitialized, setIsInitialized] = useState(false);
   const lastPlayRef = useRef<{ songId: string; at: number } | null>(null);
   const lastPulseAtRef = useRef<number>(0);
-  const offlinePlaysRef = useRef<OfflinePlay[]>([]);
   const playChannelRef = useRef<BroadcastChannel | null>(null);
   const likeInFlightRef = useRef<Set<string>>(new Set());
 
@@ -149,25 +143,6 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
       channel.close();
       playChannelRef.current = null;
     };
-  }, []);
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(OFFLINE_PLAYS_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as OfflinePlay[];
-      if (Array.isArray(parsed)) {
-        offlinePlaysRef.current = parsed.filter(
-          (p) =>
-            typeof p.songId === 'string' &&
-            typeof p.timestamp === 'number' &&
-            typeof p.durationSeconds === 'number' &&
-            p.durationSeconds > 0,
-        );
-      }
-    } catch {
-      offlinePlaysRef.current = [];
-    }
   }, []);
 
   useEffect(() => {
@@ -268,8 +243,8 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
     // artist's activity board. Both are attached here, once, so no call site
     // has to remember; see src/lib/playSource.ts and src/lib/geo.ts.
     const geo = geoSync();
-    const row = {
-      event_type: 'play',
+    // Kept on the device first, then sent, and sent again until it lands.
+    void recordPlay({
       song_id: songId,
       // Farcaster and Facebook sign-ins carry an fc-/fb- id that is not an
       // account id, and the database refused every play they made. A listen is
@@ -282,122 +257,43 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
       // listener still records their own, and the stream count counts the
       // shared play once. See src/lib/listenGroup.ts.
       group_key: listenGroupNow(songId),
-    };
-    const record = async () => {
-      const first = await supabase.from('song_analytics').insert(row as any);
-      // A session that lapsed mid-song is refused for naming its user; the
-      // listen still happened, so it is kept without the name.
-      if (first.error && row.user_id) {
-        return supabase.from('song_analytics').insert({ ...row, user_id: null } as any);
-      }
-      return first;
-    };
-    void record().then(({ error }) => {
-      if (!error) {
-        // Everybody else's screen counts it only once the server has it. This
-        // used to go out before the insert, so a refused play showed up on the
-        // artist's page and then vanished: N3M3SIS watched 1548 turn to 1546.
-        broadcastCountDelta('play', { songId });
-      }
-      if (error) {
-        if (import.meta.env.DEV) console.error('Failed to record play', error);
-        // Roll back the optimistic increment so the count stays accurate
-        queryClient.setQueriesData({ queryKey: ['song-popularity'] }, (old: any[] | undefined) => {
-          if (!old) return old;
-          return old.map((item: any) =>
-            String(item.song_id) === String(songId)
-              ? { ...item, play_count: Math.max(0, (item.play_count || 0) - 1) }
-              : item
-          );
-        });
-      } else {
-        // INSERT confirmed — now refetch so the merged seed+db count is canonical
-        queryClient.invalidateQueries({ queryKey: ['song-popularity'] });
-        queryClient.invalidateQueries({ queryKey: ['artist-stream-totals'] });
-        // Hot Today is deliberately left alone. It is the day's story, read
-        // every few minutes; asking for it again on every single play is what
-        // made it reshuffle under the founder's eyes while he listened.
-      }
+    }).then((counted) => {
+      if (!counted) return;
+      // Everybody else's screen counts it only once the server has it. This
+      // used to go out before the insert, so a refused play showed up on the
+      // artist's page and then vanished: N3M3SIS watched 1548 turn to 1546.
+      broadcastCountDelta('play', { songId });
+      queryClient.invalidateQueries({ queryKey: ['song-popularity'] });
+      queryClient.invalidateQueries({ queryKey: ['artist-stream-totals'] });
+      queryClient.invalidateQueries({ queryKey: ['weekly-top-songs'] });
+      // Hot Today is deliberately left alone. It is the day's story, read
+      // every few minutes; asking for it again on every single play is what
+      // made it reshuffle under the founder's eyes while he listened.
     });
   }, [user, queryClient]);
 
-  const addOfflinePlay = useCallback((songId: string, durationSeconds: number) => {
-    if (!songId || !Number.isFinite(durationSeconds) || durationSeconds <= 0) return;
-    try {
-      const now = Date.now();
-      const plays = offlinePlaysRef.current;
-      const thresholdMs = 30_000;
-      const recent = plays.find(
-        (p) => p.songId === songId && now - p.timestamp < thresholdMs,
-      );
-      if (recent) return;
-      const updated: OfflinePlay[] = [
-        ...plays,
-        { songId, timestamp: now, durationSeconds },
-      ].slice(-500);
-      offlinePlaysRef.current = updated;
-      localStorage.setItem(OFFLINE_PLAYS_KEY, JSON.stringify(updated));
-    } catch {
-      void 0;
-    }
-  }, []);
-
+  // Plays that did not land go again: when the app opens, when the line comes
+  // back, and every minute in between.
   useEffect(() => {
-    // Don't sync while auth is still bootstrapping — user may appear null until
-    // the session is restored, which would permanently attribute plays to no one.
+    // Not while signing in: the session is not ready, and a play sent now
+    // would be kept without its listener.
     if (isAuthLoading) return;
-
-    const syncOfflinePlays = async () => {
-      if (offlinePlaysRef.current.length === 0) return;
-      if (!navigator.onLine) return;
-      const batch = offlinePlaysRef.current;
-      offlinePlaysRef.current = [];
-      localStorage.removeItem(OFFLINE_PLAYS_KEY);
-      try {
-        const payload = batch
-          // Same 30s bar as online playback — an offline listen must be a real
-          // listen too, or syncing back would smuggle in uncounted short plays.
-          .filter((p) => p.durationSeconds >= PLAY_THRESHOLD_SECONDS)
-          .map((p) => ({
-            event_type: 'play',
-            song_id: p.songId,
-            user_id: user?.id && UUID_RE.test(user.id) ? user.id : null,
-            source: 'offline',
-            city: geoSync().city,
-            country: geoSync().country,
-          }));
-        if (payload.length === 0) return;
-        // A refused insert comes back as an error, not a throw, so it used to
-        // drop the whole batch of offline listens silently. Try once without
-        // the listener's id, then keep the batch for the next sync.
-        let { error } = await supabase.from('song_analytics').insert(payload as any);
-        if (error && payload.some((p) => p.user_id)) {
-          ({ error } = await supabase.from('song_analytics').insert(payload.map((p) => ({ ...p, user_id: null })) as any));
-        }
-        if (error) throw error;
-      } catch {
-        offlinePlaysRef.current = batch;
-        try {
-          localStorage.setItem(OFFLINE_PLAYS_KEY, JSON.stringify(batch));
-        } catch {
-          void 0;
-        }
-      }
+    adoptOldOfflinePlays(user?.id && UUID_RE.test(user.id) ? user.id : null, PLAY_THRESHOLD_SECONDS);
+    const flush = () => {
+      void flushPlays().then((landed) => {
+        if (!landed) return;
+        queryClient.invalidateQueries({ queryKey: ['song-popularity'] });
+        queryClient.invalidateQueries({ queryKey: ['weekly-top-songs'] });
+      });
     };
-
-    const handleOnline = () => {
-      void syncOfflinePlays();
-    };
-
-    window.addEventListener('online', handleOnline);
-    if (navigator.onLine) {
-      void syncOfflinePlays();
-    }
-
+    flush();
+    const timer = setInterval(flush, PLAY_RETRY_MS);
+    window.addEventListener('online', flush);
     return () => {
-      window.removeEventListener('online', handleOnline);
+      clearInterval(timer);
+      window.removeEventListener('online', flush);
     };
-  }, [user, isAuthLoading]);
+  }, [user, isAuthLoading, queryClient]);
 
   const sendPulse = useCallback((songId: string, options?: { roomName?: string | null; positionSeconds?: number }) => {
     if (!songId) return;
@@ -557,7 +453,6 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
       totalPlays,
       likedSongs,
       addPlay,
-      addOfflinePlay,
       toggleLike,
       isLiked,
       getPointsBreakdown,
@@ -582,7 +477,7 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
 function StreamCounter() {
   const playerState = useSafePlayerState();
   const playerTime = useSafePlayerTime();
-  const { addPlay, addOfflinePlay } = useEngagement();
+  const { addPlay } = useEngagement();
   const songId = playerState?.currentSong?.id ?? null;
   const isPlaying = Boolean(playerState?.isPlaying);
   const currentTime = playerTime?.currentTime ?? 0;
@@ -591,12 +486,14 @@ function StreamCounter() {
 
   useEffect(() => {
     if (!songId || !isPlaying) return;
+    // Back at the start: played again or on repeat, and that is another stream
+    // once it reaches half a minute too. It used to count only the first time.
+    if (countedSongRef.current === songId && currentTime < REPLAY_FROM_SECONDS) countedSongRef.current = null;
     if (countedSongRef.current === songId) return;
     if (currentTime < PLAY_THRESHOLD_SECONDS) return;
     countedSongRef.current = songId;
     addPlay(songId);
-    if (!navigator.onLine) addOfflinePlay(songId, currentTime);
-  }, [songId, isPlaying, currentTime, addPlay, addOfflinePlay]);
+  }, [songId, isPlaying, currentTime, addPlay]);
 
   return null;
 }
