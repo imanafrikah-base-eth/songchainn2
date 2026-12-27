@@ -91,15 +91,26 @@ export type FeedArtist = {
   hearth_slug: string | null;
 };
 
+/** Who the home page's charts show, the same rule as src/lib/placement.ts: a founding song (no
+ *  audition tier) always, an uploaded one when it is not 'raw' and its artist is verified. */
+export function onFrontChart(song: { tier: string | null; artist_id: string | null } | undefined, verified: Set<string>): boolean {
+  if (!song?.tier || !["master", "release", "raw"].includes(song.tier)) return true;
+  return song.tier !== "raw" && !!song.artist_id && verified.has(song.artist_id);
+}
+
 /** Today's top 10, and what just happened. Never who did it. */
 async function loadSignal() {
-  const [feed, artists, top, raw] = await Promise.all([
+  const [feed, artists, top, raw, auditioned, verifiedRows] = await Promise.all([
     loadFeed(),
     loadArtists(),
-    rest<{ song_id: string; plays_week: number }>("rpc/daily_top_songs?p_limit=30"),
+    rest<{ song_id: string; plays_week: number }>("rpc/daily_top_songs?p_limit=50"),
     rest<unknown>("rpc/public_signal") as Promise<unknown>,
+    rest<{ id: string; artist_id: string | null; tier: string | null }>("songs?select=id,artist_id,tier:audition->>tier&is_published=eq.true&audition=not.is.null&limit=2000"),
+    rest<{ artist_id: string }>("artist_accounts?select=artist_id&is_verified=eq.true"),
   ]);
-  if (!feed || !artists || !top || !raw) return null;
+  if (!feed || !artists || !top || !raw || !auditioned || !verifiedRows) return null;
+  const tiers = new Map(auditioned.map((s) => [s.id, s]));
+  const verified = new Set(verifiedRows.map((r) => String(r.artist_id)));
   const signal = raw as {
     plays_week: number; plays_total: number; live_battle: { a: string; b: string } | null;
     moments: { kind: string; song_id: string | null; artist_id: string | null; at: string; note: string | null }[];
@@ -108,7 +119,7 @@ async function loadSignal() {
   const byId = new Map(artists.map((a) => [a.id, a]));
   const bySlug = new Map(artists.map((a) => [a.slug, a]));
   const top10 = top.flatMap((t) => {
-    const song = songs.get(t.song_id);
+    const song = onFrontChart(tiers.get(t.song_id), verified) ? songs.get(t.song_id) : undefined;
     return song ? [{ ...song, plays_week: t.plays_week, hearth_slug: bySlug.get(song.artist_slug)?.hearth_slug ?? null }] : [];
   }).slice(0, 10).map((s, i) => ({ rank: i + 1, ...s }));
   const moments = signal.moments.flatMap((m) => {
@@ -126,7 +137,7 @@ async function loadSignal() {
     site: SITE,
     updated_at: new Date().toISOString(),
     // Today and the seven days before it, in Lusaka time. Every play counts as it happens.
-    top10_note: "Most played in the last 7 days and today, counting live.",
+    top10_note: "Most played in the last 7 days and today, counting live. Same songs as the Weekly Chart on the home page.",
     top10,
     moments,
     plays_week: signal.plays_week,
