@@ -229,6 +229,8 @@ const ARTWORK_BY_ARTIST: Record<string, string> = {
   DenaJah: artistDenajah,
   Denajah: artistDenajah,
   DENAJAH: artistDenajah,
+  N6A: artistNda,
+  // N6A was NDA until 27 Dec 2026; older data still says it
   NDA: artistNda,
   PRP: artistPrp,
   'IMan Afrikah': artistImanAfrikah,
@@ -573,7 +575,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '4',
     title: 'Shadow Work',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-dabb7edd1f1a4dbf82bbc290554e465b.r2.dev/NDA%20-%20SHADOW%20WORK.wav',
     coverImage: ARTWORK_BY_ARTIST.NDA,
@@ -585,7 +587,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '19',
     title: 'ANCESTRAL FREQUENCY',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-dabb7edd1f1a4dbf82bbc290554e465b.r2.dev/NDA%20-%20ANCESTRAL%20FREQUENCY.wav',
     coverImage: ARTWORK_BY_ARTIST.NDA,
@@ -597,7 +599,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '20',
     title: 'COPPER BLOOD',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-dabb7edd1f1a4dbf82bbc290554e465b.r2.dev/NDA%20-%20COPPER%20BLOOD.wav',
     coverImage: ARTWORK_BY_ARTIST.NDA,
@@ -609,7 +611,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '21',
     title: 'SERPENT FREQUENCY',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-dabb7edd1f1a4dbf82bbc290554e465b.r2.dev/NDA%20-%20SERPENT%20FREQUENCY.wav',
     coverImage: ARTWORK_BY_ARTIST.NDA,
@@ -621,7 +623,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '22',
     title: 'THE AWAKENING',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-dabb7edd1f1a4dbf82bbc290554e465b.r2.dev/NDA%20-%20THE%20AWAKENING.wav',
     coverImage: ARTWORK_BY_ARTIST.NDA,
@@ -633,7 +635,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '23',
     title: 'THE REBIRTH CODE',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-dabb7edd1f1a4dbf82bbc290554e465b.r2.dev/NDA%20-%20THE%20REBIRTH%20CODE.wav',
     coverImage: ARTWORK_BY_ARTIST.NDA,
@@ -645,7 +647,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '24',
     title: 'VENOM VIRTUE',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-dabb7edd1f1a4dbf82bbc290554e465b.r2.dev/NDA%20-%20VENOM%20VIRTUE.wav',
     coverImage: ARTWORK_BY_ARTIST.NDA,
@@ -1203,7 +1205,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '78',
     title: 'CALM',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-d78e53cc880a4b7680111f1860db61a5.r2.dev/NDA%20-%20CALM.wav',
     coverImage: 'https://pub-221dc60ecc5143e3b28d9d2bfa2cbee0.r2.dev/nda%20artwor.jpg',
@@ -1217,7 +1219,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '79',
     title: "CAN'T MATCH",
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: "https://pub-d78e53cc880a4b7680111f1860db61a5.r2.dev/NDA%20-%20CAN'T%20MATCH.wav",
     coverImage: 'https://pub-221dc60ecc5143e3b28d9d2bfa2cbee0.r2.dev/nda%20artwor.jpg',
@@ -1231,7 +1233,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '80',
     title: 'COME HOME',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-d78e53cc880a4b7680111f1860db61a5.r2.dev/NDA%20-%20COME%20HOME.wav',
     coverImage: 'https://pub-221dc60ecc5143e3b28d9d2bfa2cbee0.r2.dev/nda%20artwor.jpg',
@@ -1245,7 +1247,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '81',
     title: 'FUEGO',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-d78e53cc880a4b7680111f1860db61a5.r2.dev/NDA%20-%20FUEGO.wav',
     coverImage: 'https://pub-221dc60ecc5143e3b28d9d2bfa2cbee0.r2.dev/nda%20artwor.jpg',
@@ -1259,7 +1261,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '82',
     title: 'MONEY',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-d78e53cc880a4b7680111f1860db61a5.r2.dev/NDA%20-%20MONEY.wav',
     coverImage: 'https://pub-221dc60ecc5143e3b28d9d2bfa2cbee0.r2.dev/nda%20artwor.jpg',
@@ -1273,7 +1275,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '83',
     title: 'PREACH',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-d78e53cc880a4b7680111f1860db61a5.r2.dev/NDA%20-%20PREACH.wav',
     coverImage: 'https://pub-221dc60ecc5143e3b28d9d2bfa2cbee0.r2.dev/nda%20artwor.jpg',
@@ -1287,7 +1289,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '84',
     title: 'STILL',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-d78e53cc880a4b7680111f1860db61a5.r2.dev/NDA%20-%20STILL.wav',
     coverImage: 'https://pub-221dc60ecc5143e3b28d9d2bfa2cbee0.r2.dev/nda%20artwor.jpg',
@@ -2281,7 +2283,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '148',
     title: '3AM',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%203AM%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/MiDNiGHT%20RUN_20260129_221806_0000%20(1).jpg',
@@ -2295,7 +2297,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '149',
     title: 'BACK ON MY SHIT',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20BACK%20ON%20MY%20SHIT%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/MiDNiGHT%20RUN_20260129_221806_0000%20(1).jpg',
@@ -2309,7 +2311,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '150',
     title: 'BITTERSWEET ESCAPE',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20BITTERSWEET%20ESCAPE%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/MiDNiGHT%20RUN_20260129_221806_0000%20(1).jpg',
@@ -2323,7 +2325,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '151',
     title: 'BOSSED UP',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20BOSSED%20UP%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/MiDNiGHT%20RUN_20260129_221806_0000%20(1).jpg',
@@ -2337,7 +2339,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '152',
     title: 'CROSSED LINES',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20CROSSED%20LINES%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/MiDNiGHT%20RUN_20260129_221806_0000%20(1).jpg',
@@ -2351,7 +2353,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '153',
     title: 'FLOOD',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20FLOOD%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/MiDNiGHT%20RUN_20260129_221806_0000%20(1).jpg',
@@ -2365,7 +2367,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '154',
     title: 'LEO',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20LEO%20RMS.mp3',
     coverImage: ARTWORK_BY_ARTIST.NDA,
@@ -2379,7 +2381,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '155',
     title: '2.22',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%202.22%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20DRUMTIDE%3B%206.11%20VL5.jpg',
@@ -2393,7 +2395,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '156',
     title: '4.44',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%204.44%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20DRUMTIDE%3B%206.11%20VL5.jpg',
@@ -2407,7 +2409,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '157',
     title: 'ELEMENT',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20ELEMENT%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20DRUMTIDE%3B%206.11%20VL5.jpg',
@@ -2421,7 +2423,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '158',
     title: 'Gbona',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20Gbona%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20DRUMTIDE%3B%206.11%20VL5.jpg',
@@ -2435,7 +2437,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '159',
     title: 'GiRL FROM LTC',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20GiRL%20FROM%20LTC%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20DRUMTIDE%3B%206.11%20VL5.jpg',
@@ -2449,7 +2451,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '160',
     title: 'married to the grind',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20married%20to%20the%20grind%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20DRUMTIDE%3B%206.11%20VL5.jpg',
@@ -2463,7 +2465,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '161',
     title: 'POUR UP',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20POUR%20UP%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20DRUMTIDE%3B%206.11%20VL5.jpg',
@@ -2477,7 +2479,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '162',
     title: 'BAD TO THE BONE',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20BAD%20TO%20THE%20BONE%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20INFINITY%20MINUS%20ONE%20VL6.jpg',
@@ -2491,7 +2493,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '163',
     title: 'CLEAN',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20CLEAN%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20INFINITY%20MINUS%20ONE%20VL6.jpg',
@@ -2505,7 +2507,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '164',
     title: 'FROZE',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20FROZE%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20INFINITY%20MINUS%20ONE%20VL6.jpg',
@@ -2519,7 +2521,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '165',
     title: "I'M HIM",
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20I%27M%20HIM%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20INFINITY%20MINUS%20ONE%20VL6.jpg',
@@ -2533,7 +2535,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '166',
     title: 'LOST MORALS',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20LOST%20MORALS%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20INFINITY%20MINUS%20ONE%20VL6.jpg',
@@ -2547,7 +2549,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '167',
     title: 'REAL ONE',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20REAL%20ONE%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20INFINITY%20MINUS%20ONE%20VL6.jpg',
@@ -2561,7 +2563,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '168',
     title: 'STILL WATCHING',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20STILL%20WATCHING%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20INFINITY%20MINUS%20ONE%20VL6.jpg',
@@ -2575,7 +2577,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '169',
     title: 'DO YOU DIGG',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/DO%20YOU%20DIGG%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20-%20SIGNALS%20FROM%20THE%20OTHER%20SIDE%20VL%204.jpg',
@@ -2589,7 +2591,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '170',
     title: '1 OF 1',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     // Was pointing at "NDA - DO YOU DIGG RMS.mp3", which does not exist: a
     // copy/paste from the track above, whose file is "DO YOU DIGG RMS.mp3".
@@ -2606,7 +2608,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '171',
     title: 'ACE',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20ACE%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20-%20SIGNALS%20FROM%20THE%20OTHER%20SIDE%20VL%204.jpg',
@@ -2620,7 +2622,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '172',
     title: 'BEAMM',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20BEAMM%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20-%20SIGNALS%20FROM%20THE%20OTHER%20SIDE%20VL%204.jpg',
@@ -2634,7 +2636,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '173',
     title: 'BIEH',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20BIEH%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20-%20SIGNALS%20FROM%20THE%20OTHER%20SIDE%20VL%204.jpg',
@@ -2648,7 +2650,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '174',
     title: 'YEAH',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20-%20YEAH%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20-%20SIGNALS%20FROM%20THE%20OTHER%20SIDE%20VL%204.jpg',
@@ -2662,7 +2664,7 @@ const SONGS_RAW: Song[] = [
   {
     id: '175',
     title: 'ROACHES AND RATS',
-    artist: 'NDA',
+    artist: 'N6A',
     artistId: '4',
     audioUrl: 'https://pub-233ff4384c1741e395ef88d52dbe291d.r2.dev/NDA%20ROACHES%20AND%20RATS%20RMS.mp3',
     coverImage: 'https://pub-5692eded60084f25a0e00a8c74c83fb1.r2.dev/NDA%20-%20SIGNALS%20FROM%20THE%20OTHER%20SIDE%20VL%204.jpg',
@@ -3635,8 +3637,8 @@ export const ARTISTS: Artist[] = [
   },
   {
     id: '4',
-    name: 'NDA',
-    bio: 'NDA explores the depths of introspective music, creating soundscapes that encourage reflection and growth. Their artistry pushes boundaries while staying rooted in authenticity.',
+    name: 'N6A',
+    bio: 'N6A explores the depths of introspective music, creating soundscapes that encourage reflection and growth. Their artistry pushes boundaries while staying rooted in authenticity.',
     location: 'Zambia',
     townSquare: 'Livingstone Town Square',
     profileImage: 'https://pub-221dc60ecc5143e3b28d9d2bfa2cbee0.r2.dev/NDA/NDA%20(1).png',

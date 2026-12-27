@@ -16,7 +16,7 @@ const ARTIST_META: Record<string, ArtistMeta> = {
   "1": { name: "7ROO7H", img: `${R2B}/7ROO7H%20%20Based/7ROO7H%20Based%20(1).png` },
   "2": { name: "DenaJah", img: `${R2B}/DenaJah/file_0000000064dc71f5be6445bc8e4cda04.png` },
   "3": { name: "IMan Afrikah", img: `${R2B}/file_0000000077c8722f8f65c9d1abd8bca1-2.png` },
-  "4": { name: "NDA", img: `${R2B}/NDA/NDA%20(1).png` },
+  "4": { name: "N6A", img: `${R2B}/NDA/NDA%20(1).png` },
   "5": { name: "PRP", img: `${R2B}/PRP/PRP%20(2).png` },
   "6": { name: "Sanchy", img: `${R2B}/Sanchy/Sanchy%20(1).png` },
   "7": { name: "Santana", img: `${R2B}/Santana/Santana%20(1).png` },
@@ -47,7 +47,7 @@ export default async function handler(req: any, res: any) {
   // Reached by name (/n3m3sis, any artist, founding or joined through the
   // app) or by id (/artist/11, /share/artist/11).
   // An artist who was renamed keeps their old address working.
-  const RENAMED: Record<string, string> = { "7roo7h-based": "7roo7h" };
+  const RENAMED: Record<string, string> = { "7roo7h-based": "7roo7h", nda: "n6a" };
   const rawSlug = slugOf(String(req.query?.slug || ""));
   const slugParam = RENAMED[rawSlug] || rawSlug;
   let id =

@@ -43,7 +43,7 @@ const slugOf = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 // "IMan Afrikah ft Santana" lives under iman-afrikah, as the app and share cards do.
 const leadArtist = (a: string) => a.split(/\s+(?:ft\.?|feat\.?|x|&)\s+/i)[0];
-const RENAMED: Record<string, string> = { "7roo7h-based": "7roo7h" };
+const RENAMED: Record<string, string> = { "7roo7h-based": "7roo7h", nda: "n6a" };
 
 function esc(str: string): string {
   return str.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -125,8 +125,8 @@ async function loadSignal() {
     source: "SONGCHAINN",
     site: SITE,
     updated_at: new Date().toISOString(),
-    // The seven days that ended at the last midnight in Lusaka, so the list holds still all day.
-    top10_note: "Most played in the last 7 days. A new list every midnight.",
+    // Today and the seven days before it, in Lusaka time. Every play counts as it happens.
+    top10_note: "Most played in the last 7 days and today, counting live.",
     top10,
     moments,
     plays_week: signal.plays_week,

@@ -252,7 +252,7 @@ test.describe('DESKTOP (1440×900)', () => {
     await waitForApp(page);
     await ss(page, 'D09-artists-page');
     const content = await page.content();
-    const hasArtists = content.includes('7ROO7H') || content.includes('NDA') || content.includes('Sanchy') || content.includes('artist') || content.includes('Artist');
+    const hasArtists = content.includes('7ROO7H') || content.includes('N6A') || content.includes('Sanchy') || content.includes('artist') || content.includes('Artist');
     console.log('Artists page has artist data:', hasArtists);
   });
 

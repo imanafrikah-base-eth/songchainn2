@@ -123,6 +123,8 @@ const WORLD_TOKENS: Record<string, WorldTokenConfig> = {
  * here so that the day a world is published, its door already has a key.
  */
 const ARTIST_CREATOR_COINS: Record<string, string> = {
+  // NDA was renamed N6A on 27 Dec 2026. Both slugs keep the same coin.
+  "n6a": "0xd95f5343ddd180e560dcdf165c39d2e904da3d8f",
   "nda": "0xd95f5343ddd180e560dcdf165c39d2e904da3d8f",
   "santana": "0xedbad33620e105d499cbe97a00c0deee252064b6",
   // 7ROO7H BASED was renamed 7ROO7H on 13 Sep 2026. Both slugs keep the same

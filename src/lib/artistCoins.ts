@@ -63,7 +63,7 @@ export const ARTIST_COINS: ArtistCoin[] = [
   },
   {
     artistId: '4',
-    name: 'NDA',
+    name: 'N6A',
     zoraHandle: 'nda63',
     coinAddress: '0xd95f5343ddd180e560dcdf165c39d2e904da3d8f',
     wallet: '0x88498a8ea0163972e0bb75ba7587a0ebe335b5c7',

@@ -59,10 +59,10 @@ export const WAVEWARZ_BATTLE_CARDS: BattleCardItem[] = [
   {
     id: 'battle-passed-iman-nda',
     status: 'passed',
-    title: 'IMan Afrikah vs NDA',
-    subtitle: 'Passed battle: NDA won on votes, IMan Afrikah won on trades.',
+    title: 'IMan Afrikah vs N6A',
+    subtitle: 'Passed battle: N6A won on votes, IMan Afrikah won on trades.',
     artistA: 'IMan Afrikah',
-    artistB: 'NDA',
+    artistB: 'N6A',
     artistAImage: imanAfrikahImage,
     artistBImage: ndaImage,
     ctaUrl: WAVEWARZ_AFRICA_LINKS.quickBattles,

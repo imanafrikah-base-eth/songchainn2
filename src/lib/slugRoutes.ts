@@ -33,6 +33,7 @@ const RESERVED: Set<string> = new Set([
 // shared before a rename still lands. Never claimable by anyone else.
 const RENAMED_ARTIST_SLUGS: Record<string, string> = {
   '7roo7h-based': '7roo7h',
+  nda: 'n6a',
 };
 
 /** The current address for an artist slug that has since been renamed. */
