@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { SONGS, type Song } from '@/data/musicData';
+import { useFrontStore } from '@/hooks/useFrontStore';
 import { usePublishedCatalog } from '@/hooks/usePublishedCatalog';
 
 /**
@@ -10,13 +11,16 @@ import { usePublishedCatalog } from '@/hooks/usePublishedCatalog';
 const UNPLAYABLE_IN_ROOM = new Set(['40', '213']);
 
 /**
- * Every record the Room can play, the founding catalogue and every published
- * upload, looked up by id. It stays empty until the uploads have loaded, so a
- * scheduled upload is never mistaken for a missing song.
+ * The Room's records. `songs` is what it plays and takes requests for: the
+ * founding catalogue and uploads from verified artists, the same rule
+ * room_catalog() keeps on the server. `byId` knows every published upload, so
+ * a record already on air is never mistaken for a missing song. Both stay
+ * empty until the uploads have loaded.
  */
 export function useRoomSongs() {
   const { songs: publishedSongs, isLoading } = usePublishedCatalog();
-  const songs = useMemo(() => {
+  const { songOnFront } = useFrontStore();
+  const known = useMemo(() => {
     if (isLoading) return [] as Song[];
     const byId = new Map<string, Song>();
     for (const song of [...SONGS, ...publishedSongs]) {
@@ -24,6 +28,7 @@ export function useRoomSongs() {
     }
     return [...byId.values()];
   }, [isLoading, publishedSongs]);
-  const byId = useMemo(() => new Map(songs.map((s) => [s.id, s])), [songs]);
+  const byId = useMemo(() => new Map(known.map((s) => [s.id, s])), [known]);
+  const songs = useMemo(() => known.filter(songOnFront), [known, songOnFront]);
   return { songs, byId, isLoading };
 }
