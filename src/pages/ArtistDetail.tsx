@@ -341,7 +341,9 @@ export default function ArtistDetail({ artistIdOverride }: { artistIdOverride?: 
       const extensionFromName = file.name.includes('.') ? file.name.split('.').pop() || '' : '';
       const extensionFromType = file.type.includes('/') ? file.type.split('/').pop() || '' : '';
       const extension = (extensionFromName || extensionFromType || 'jpg').toLowerCase();
-      const fileName = `avatar_url-${ownerUserId}-${Date.now()}.${extension}`;
+      // Inside the owner's folder, the only place the avaters bucket accepts since
+      // 18 Sep 2026. The old flat name was refused for every artist.
+      const fileName = `${ownerUserId}/avatar-${Date.now()}.${extension}`;
 
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from('avaters')

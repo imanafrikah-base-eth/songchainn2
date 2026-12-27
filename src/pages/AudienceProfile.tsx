@@ -246,7 +246,8 @@ export default function AudienceProfile() {
         const extensionFromName = file.name.includes('.') ? file.name.split('.').pop() || '' : '';
         const extensionFromType = file.type.includes('/') ? file.type.split('/').pop() || '' : '';
         const extension = (extensionFromName || extensionFromType || 'jpg').toLowerCase();
-        const fileName = `avatar_url-${userId}-${Date.now()}.${extension}`;
+        // Inside their own folder, the only place the avaters bucket accepts.
+        const fileName = `${userId}/avatar-${Date.now()}.${extension}`;
 
         const { data: uploadData, error: uploadError } = await supabase.storage
           .from('avaters')
