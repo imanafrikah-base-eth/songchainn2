@@ -169,21 +169,13 @@ function ensureRoom(roomId: string): RoomEntry {
   if (existing) return existing;
 
   const onChange = () => refresh(roomId);
+  // Only the table itself. room_live_users and room_live_counts are views, a view
+  // sends no changes, and naming one makes the server refuse the whole channel.
   const channel = supabase
     .channel(`room-live-counts:${roomId}`)
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'room_live_users', filter: `room_id=eq.${roomId}` },
-      onChange,
-    )
-    .on(
-      'postgres_changes',
       { event: '*', schema: 'public', table: 'room_profiles', filter: `room_id=eq.${roomId}` },
-      onChange,
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'room_live_counts', filter: `room_id=eq.${roomId}` },
       onChange,
     )
     .subscribe((status) => {

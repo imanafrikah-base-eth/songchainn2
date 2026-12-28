@@ -354,9 +354,11 @@ export default function Onboarding() {
       const { error } = await supabase
         .from('audience_profiles')
         .update({
-          bio: bio.trim() || null,
-          location: location.trim() || null,
-          x_profile_link: normalizeXLink(xProfileLink),
+          // Only what was filled in. This form once came back for artists who had
+          // finished it, and its empty boxes wiped the bio they already had.
+          ...(bio.trim() ? { bio: bio.trim() } : {}),
+          ...(location.trim() ? { location: location.trim() } : {}),
+          ...(xProfileLink.trim() ? { x_profile_link: normalizeXLink(xProfileLink) } : {}),
           gender,
           updated_at: new Date().toISOString(),
           ...dobFields,

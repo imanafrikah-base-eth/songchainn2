@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useCallback, ReactNode, use
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
-import { broadcastCountDelta } from '@/hooks/usePopularity';
+import { broadcastCountDelta, playsMoved } from '@/hooks/usePopularity';
 import { geoSync, prefetchGeo } from '@/lib/geo';
 import { playSourceNow } from '@/lib/playSource';
 import { listenGroupNow } from '@/lib/listenGroup';
@@ -230,15 +230,6 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
     setTotalPlays(prev => prev + 1);
     setEngagementPoints(prev => prev + POINTS_PER_PLAY);
 
-    // Optimistic update: increment play count in cache immediately
-    queryClient.setQueriesData({ queryKey: ['song-popularity'] }, (old: any[] | undefined) => {
-      if (!old) return old;
-      return old.map((item: any) =>
-        String(item.song_id) === String(songId)
-          ? { ...item, play_count: (item.play_count || 0) + 1 }
-          : item
-      );
-    });
     // Where the play came from and roughly where the listener is, for the
     // artist's activity board. Both are attached here, once, so no call site
     // has to remember; see src/lib/playSource.ts and src/lib/geo.ts.
@@ -253,22 +244,16 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
       source: playSourceNow(),
       city: geo.city,
       country: geo.country,
-      // A listen in the Room or in a battle belongs to one shared play. Every
-      // listener still records their own, and the stream count counts the
-      // shared play once. See src/lib/listenGroup.ts.
+      // Which shared play in the Room or a battle this was. Every listener's
+      // play counts as a stream all the same. See src/lib/listenGroup.ts.
       group_key: listenGroupNow(songId),
     }).then((counted) => {
       if (!counted) return;
-      // Everybody else's screen counts it only once the server has it. This
-      // used to go out before the insert, so a refused play showed up on the
-      // artist's page and then vanished: N3M3SIS watched 1548 turn to 1546.
+      // The server has it, so this screen and every other one read the new
+      // numbers now. No screen adds its own +1: guesses that had to be taken
+      // back are how N3M3SIS watched 1548 turn to 1546.
       broadcastCountDelta('play', { songId });
-      queryClient.invalidateQueries({ queryKey: ['song-popularity'] });
-      queryClient.invalidateQueries({ queryKey: ['artist-stream-totals'] });
-      queryClient.invalidateQueries({ queryKey: ['weekly-top-songs'] });
-      // Hot Today is deliberately left alone. It is the day's story, read
-      // every few minutes; asking for it again on every single play is what
-      // made it reshuffle under the founder's eyes while he listened.
+      playsMoved(queryClient);
     });
   }, [user, queryClient]);
 
@@ -281,9 +266,7 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
     adoptOldOfflinePlays(user?.id && UUID_RE.test(user.id) ? user.id : null, PLAY_THRESHOLD_SECONDS);
     const flush = () => {
       void flushPlays().then((landed) => {
-        if (!landed) return;
-        queryClient.invalidateQueries({ queryKey: ['song-popularity'] });
-        queryClient.invalidateQueries({ queryKey: ['weekly-top-songs'] });
+        if (landed) playsMoved(queryClient);
       });
     };
     flush();
@@ -465,7 +448,7 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * Every listen, wherever it happens, counted once.
+ * Every listen counts, wherever it happens.
  *
  * Counting used to live inside the player's own bar, so a song only counted on
  * a page that drew that bar. The Room and the feed never draw it, so listening

@@ -1,11 +1,10 @@
 /**
- * A song heard together is one stream.
+ * Which shared play a listen belongs to.
  *
- * In the Room and in a battle one song plays to a whole crowd. Every listener
- * still records their own listen, so an artist can see who was there, but all
- * of those listens carry the same key and the stream count counts the key
- * once. The counting is done in the database (song_play_counts); this only
- * says which shared play a listen belongs to.
+ * In the Room and in a battle one song plays to a whole crowd. Every listener's
+ * play is a stream, one person alone in the Room included (IMan, 28 Dec 2026:
+ * "all plays count, from everywhere"). The key only says who was hearing it
+ * together; nothing may use it to count fewer plays.
  *
  * The Room answers through a resolver rather than a stored key, because a
  * listen reaches its half minute a little after it began: by then the Room can

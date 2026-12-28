@@ -131,27 +131,8 @@ function calculateSongScore(dbData?: SongPopularity): number {
 let popularityChannel: RealtimeChannel | null = null;
 let popularityChannelConsumers = 0;
 let popularityChannelTeardownTimer: ReturnType<typeof setTimeout> | null = null;
-// Track RPC capability per-session only — reset to null means "retry on next mount".
-// Using a simple in-session flag avoids permanently disabling after a transient failure.
-let canUseGetSongPopularityRpc: boolean | null = null;
-let canUseGetArtistFollowCountsRpc: boolean | null = null;
-let canUseGetTodayHotSongsRpc: boolean | null = null;
-let canUseGetPulseCountsRpc: boolean | null = null;
-// Reset capability flags every 5 minutes so a recovered Supabase project gets retried.
-let lastRpcCapabilityReset = Date.now();
-function maybeResetRpcFlags() {
-  const now = Date.now();
-  if (now - lastRpcCapabilityReset > 5 * 60 * 1000) {
-    canUseGetSongPopularityRpc = null;
-    canUseGetArtistFollowCountsRpc = null;
-    canUseGetTodayHotSongsRpc = null;
-    canUseGetPulseCountsRpc = null;
-    lastRpcCapabilityReset = now;
-  }
-}
-
 // ---------------------------------------------------------------------------
-// Real-time count broadcast — instant cross-client play / like / follow deltas
+// Real-time count broadcast: tells every open screen a play, like or follow landed
 // ---------------------------------------------------------------------------
 let countsLiveChannel: RealtimeChannel | null = null;
 
@@ -162,37 +143,16 @@ interface CountDeltaPayload {
   delta?: number;
 }
 
+/**
+ * Word from another screen that a number moved. It is only ever a reason to read
+ * the real numbers again, never a +1 on this screen: the live line may already
+ * have brought the new number, and adding to it ran ahead of the truth and then
+ * fell back.
+ */
 function handleCountDelta(queryClient: ReturnType<typeof useQueryClient>, p: CountDeltaPayload) {
-  if (p.type === 'play' && p.songId) {
-    // Prefix match: the live query is keyed ['song-popularity', catalogSize].
-    queryClient.setQueriesData({ queryKey: ['song-popularity'] }, (old: any[] | undefined) => {
-      if (!old) return old;
-      return old.map((item: any) =>
-        String(item.song_id) === String(p.songId)
-          ? { ...item, play_count: (item.play_count || 0) + 1 }
-          : item,
-      );
-    });
-  } else if (p.type === 'like' && p.songId) {
-    // Prefix match: the live query is keyed ['song-popularity', catalogSize].
-    queryClient.setQueriesData({ queryKey: ['song-popularity'] }, (old: any[] | undefined) => {
-      if (!old) return old;
-      return old.map((item: any) =>
-        String(item.song_id) === String(p.songId)
-          ? { ...item, like_count: Math.max(0, (item.like_count || 0) + (p.delta ?? 0)) }
-          : item,
-      );
-    });
-  } else if (p.type === 'follow' && p.artistId) {
-    queryClient.setQueryData(['artist-follower-counts'], (old: any[] | undefined) => {
-      if (!old) return old;
-      return old.map((item: any) =>
-        String(item.artist_id) === String(p.artistId)
-          ? { ...item, follower_count: Math.max(0, (item.follower_count || 0) + (p.delta ?? 0)) }
-          : item,
-      );
-    });
-  }
+  if (p.type === 'play') playsMoved(queryClient);
+  else if (p.type === 'like') likesMoved(queryClient);
+  else if (p.type === 'follow') followsMoved(queryClient);
 }
 
 function ensureCountsLiveChannel(queryClient: ReturnType<typeof useQueryClient>): RealtimeChannel {
@@ -217,29 +177,67 @@ export function broadcastCountDelta(type: 'play' | 'like' | 'follow', data: Omit
   } catch { /* non-critical */ }
 }
 
-function invalidatePopularityQueries(queryClient: ReturnType<typeof useQueryClient>) {
-  queryClient.invalidateQueries({ queryKey: ['song-popularity'] });
-  queryClient.invalidateQueries({ queryKey: ['artist-stream-totals'] });
-  queryClient.invalidateQueries({ queryKey: ['pulse-counts'] });
+/** At most one read this often, however many plays land together. */
+const LIVE_READ_GAP_MS = 1500;
+/** The safety net for a moment the live line missed. */
+const BACKUP_REFRESH_MS = 30 * 1000;
+
+/**
+ * Turns "something happened" into one read of the real numbers: at once when it
+ * is quiet, at most every LIVE_READ_GAP_MS in a rush, and not while the app is
+ * in the background, where it waits for the listener to come back.
+ */
+function liveRead(keys: string[]) {
+  let lastRead = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let waitingForReturn = false;
+
+  const moved = (queryClient: ReturnType<typeof useQueryClient>) => {
+    if (document.visibilityState === 'hidden') {
+      if (waitingForReturn) return;
+      waitingForReturn = true;
+      const back = () => {
+        if (document.visibilityState === 'hidden') return;
+        document.removeEventListener('visibilitychange', back);
+        waitingForReturn = false;
+        moved(queryClient);
+      };
+      document.addEventListener('visibilitychange', back);
+      return;
+    }
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      lastRead = Date.now();
+      keys.forEach((key) => void queryClient.invalidateQueries({ queryKey: [key] }));
+    }, Math.max(0, lastRead + LIVE_READ_GAP_MS - Date.now()));
+  };
+  return moved;
 }
+
+/** A stream landed: every number and chart built on streams is read again together. */
+export const playsMoved = liveRead(['song-popularity', 'weekly-top-songs', 'today-hot-songs']);
+const pulsesMoved = liveRead(['pulse-counts']);
+const likesMoved = liveRead(['song-popularity', 'recently-liked-songs']);
+const followsMoved = liveRead(['artist-follower-counts']);
 
 function ensurePopularityChannel(queryClient: ReturnType<typeof useQueryClient>) {
   if (popularityChannel) return popularityChannel;
 
+  // Every table named here must exist AND be in the supabase_realtime publication.
+  // One that is not makes the server refuse the whole channel: song_popularity and
+  // profile_views did, and no play, like or follow arrived live for anyone.
   popularityChannel = supabase
     .channel('popularity-updates')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'song_analytics' }, () => {
-      invalidatePopularityQueries(queryClient);
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'song_popularity' }, () => {
-      invalidatePopularityQueries(queryClient);
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'song_analytics' }, ({ new: row }) => {
+      if ((row as { event_type?: string }).event_type === 'pulse') pulsesMoved(queryClient);
+      else playsMoved(queryClient);
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'liked_songs' }, () => {
-      queryClient.invalidateQueries({ queryKey: ['song-popularity'] });
-      queryClient.invalidateQueries({ queryKey: ['recently-liked-songs'] });
+      likesMoved(queryClient);
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'liked_artists' }, () => {
-      queryClient.invalidateQueries({ queryKey: ['artist-follower-counts'] });
+      followsMoved(queryClient);
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'post_likes' }, () => {
       queryClient.invalidateQueries({ queryKey: ['profile-popularity'] });
@@ -250,10 +248,14 @@ function ensurePopularityChannel(queryClient: ReturnType<typeof useQueryClient>)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'user_follows' }, () => {
       queryClient.invalidateQueries({ queryKey: ['profile-popularity'] });
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'profile_views' }, () => {
-      queryClient.invalidateQueries({ queryKey: ['profile-popularity'] });
+    // The channel can say SUBSCRIBED while the server refuses the tables.
+    .on('system', {}, (msg: { status?: string; message?: string }) => {
+      if (msg.status === 'error') console.error('[counts] live updates refused:', msg.message);
     })
-    .subscribe();
+    .subscribe((status) => {
+      // Joined, or joined again after a dropped line: catch up on what was missed.
+      if (status === 'SUBSCRIBED') playsMoved(queryClient);
+    });
 
   return popularityChannel;
 }
@@ -292,29 +294,35 @@ function usePopularityRealtime() {
   }, [queryClient]);
 }
 
+// Dozens of cards ask for the same merged list, so it is built once per read.
+let mergedCache: { rows: SongPopularity[] | undefined; count: number; merged: SongPopularity[] } | null = null;
+function mergedOnce(rows: SongPopularity[] | undefined, songs: Song[]): SongPopularity[] {
+  if (!mergedCache || mergedCache.rows !== rows || mergedCache.count !== songs.length) {
+    mergedCache = { rows, count: songs.length, merged: mergeSongPopularity(rows, songs) };
+  }
+  return mergedCache.merged;
+}
+
 export function useSongPopularity() {
   usePopularityRealtime();
   const { songs } = useMergedCatalog();
 
-  return useQuery({
-    queryKey: ['song-popularity', songs.length],
+  const { data: rows, isLoading } = useQuery({
+    // Not keyed on the catalogue: when it finished loading the key changed and
+    // every number on screen fell to zero and climbed back.
+    queryKey: ['song-popularity'],
     queryFn: async () => {
-      maybeResetRpcFlags();
-      if (canUseGetSongPopularityRpc !== false) {
-        const { data, error } = await supabase.rpc('get_song_popularity');
-        if (!error) {
-          canUseGetSongPopularityRpc = true;
-          return mergeSongPopularity((data as SongPopularity[]) || [], songs);
-        }
-        canUseGetSongPopularityRpc = false;
-      }
-
-      return mergeSongPopularity([] as SongPopularity[], songs);
+      const { data, error } = await supabase.rpc('get_song_popularity');
+      // Thrown, so the numbers on screen stay. A failed read used to be shown as zeros.
+      if (error) throw error;
+      return (data as SongPopularity[]) || [];
     },
     staleTime: 1000 * 10,
-    refetchInterval: 10000,
-    placeholderData: () => mergeSongPopularity([], songs),
+    refetchInterval: BACKUP_REFRESH_MS,
+    placeholderData: [],
   });
+
+  return { data: useMemo(() => mergedOnce(rows, songs), [rows, songs]), isLoading };
 }
 
 export function useProfilePopularity() {
@@ -336,21 +344,17 @@ export function useProfilePopularity() {
   });
 }
 
-/** How often the day's counts are read again. Hot Today is a day's story, not a ticker. */
-const HOT_TODAY_REFRESH_MS = 5 * 60 * 1000;
-/** The Weekly Chart follows plays as they land. */
-const WEEKLY_REFRESH_MS = 60 * 1000;
-
 /**
  * Hot Today: what the whole of SONGCHAINN has played since midnight CAT,
  * including everything heard in the Room.
  *
  * It empties at midnight CAT and fills again through the day. In between it
- * holds still: it keeps what it is showing while it reads the counts again,
- * so it never blinks out and fills back in, and songs on the same number of
- * plays keep the same order instead of trading places on every read.
+ * follows plays as they land (IMan, 28 Dec 2026) and keeps what it is showing
+ * while it reads the counts again, so it never blinks out and fills back in,
+ * and songs on the same number of plays keep the same order.
  */
 export function useTodayHotSongs(limit = 10) {
+  usePopularityRealtime();
   // Keyed by today's date in CAT (UTC+2), so the list resets itself at midnight
   // CAT with no bleed from yesterday.
   const CAT_OFFSET_MS = 2 * 60 * 60 * 1000;
@@ -368,42 +372,17 @@ export function useTodayHotSongs(limit = 10) {
     // again. The counts are matched to songs below instead.
     queryKey: ['today-hot-songs', readLimit, todayCat],
     queryFn: async (): Promise<TodayCount[]> => {
-      maybeResetRpcFlags();
-
-      // Primary path: omit p_since so the DB function computes midnight CAT itself.
-      // The SECURITY DEFINER RPC bypasses RLS so anon users see global counts.
-      if (canUseGetTodayHotSongsRpc !== false) {
-        const { data, error } = await (supabase as any).rpc('get_today_hot_songs', {
-          p_limit: readLimit,
-        });
-        if (!error) {
-          canUseGetTodayHotSongsRpc = true;
-          return ((data as any[]) || []).flatMap((row: any) => {
-            const songId = row?.song_id ? String(row.song_id) : '';
-            return songId ? [{ songId, playsToday: Number(row.plays_today) || 0 }] : [];
-          });
-        }
-        canUseGetTodayHotSongsRpc = false;
-      }
-
-      // Fallback: direct query — compute midnight CAT on the client.
-      const midnightCat = new Date(`${todayCat}T00:00:00+02:00`).toISOString();
-      const { data: rows } = await supabase
-        .from('song_analytics')
-        .select('song_id')
-        .eq('event_type', 'play')
-        .gte('created_at', midnightCat);
-
-      if (!rows || rows.length === 0) return [];
-
-      const counts = new Map<string, number>();
-      (rows as any[]).forEach(r => {
-        if (r.song_id) counts.set(String(r.song_id), (counts.get(String(r.song_id)) || 0) + 1);
+      // Without p_since the database works out midnight CAT itself. Thrown on
+      // failure so the list on screen stays as it is.
+      const { data, error } = await (supabase as any).rpc('get_today_hot_songs', { p_limit: readLimit });
+      if (error) throw error;
+      return ((data as any[]) || []).flatMap((row: any) => {
+        const songId = row?.song_id ? String(row.song_id) : '';
+        return songId ? [{ songId, playsToday: Number(row.plays_today) || 0 }] : [];
       });
-      return Array.from(counts.entries()).map(([songId, playsToday]) => ({ songId, playsToday }));
     },
-    staleTime: HOT_TODAY_REFRESH_MS,
-    refetchInterval: HOT_TODAY_REFRESH_MS,
+    staleTime: BACKUP_REFRESH_MS,
+    refetchInterval: BACKUP_REFRESH_MS,
     // What is on screen stays on screen while the new counts arrive.
     placeholderData: keepPreviousData,
   });
@@ -487,6 +466,7 @@ export interface WeeklyTopSong {
  * place has to be earned.
  */
 export function useWeeklyTopSongs(limit = 10) {
+  usePopularityRealtime();
   const todayCat = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const { songs } = useMergedCatalog();
   // Read more than is shown, so a song this device has not loaded yet cannot
@@ -502,8 +482,8 @@ export function useWeeklyTopSongs(limit = 10) {
         .map((row) => ({ songId: String(row.song_id), playsWeek: Number(row.plays_week) || 0 }))
         .filter((row) => row.playsWeek > 0);
     },
-    staleTime: WEEKLY_REFRESH_MS,
-    refetchInterval: WEEKLY_REFRESH_MS,
+    staleTime: BACKUP_REFRESH_MS,
+    refetchInterval: BACKUP_REFRESH_MS,
     placeholderData: keepPreviousData,
   });
 
@@ -524,36 +504,12 @@ export function usePulseCounts() {
   return useQuery({
     queryKey: ['pulse-counts'],
     queryFn: async () => {
-      if (canUseGetPulseCountsRpc !== false) {
-        const { data, error } = await (supabase as any).rpc('get_pulse_counts');
-        if (!error && Array.isArray(data)) {
-          canUseGetPulseCountsRpc = true;
-          return data.map((row: any) => ({
-            song_id: String(row.song_id),
-            pulse_count: Number(row.pulse_count),
-          })) as SongPulseCount[];
-        }
-        canUseGetPulseCountsRpc = false;
-      }
-
-      // Fallback: pulse events are visible to all authenticated users via RLS
-      const { data, error } = await supabase
-        .from('song_analytics')
-        .select('song_id')
-        .eq('event_type', 'pulse');
-
-      if (error || !data) return [] as SongPulseCount[];
-
-      const counts = new Map<string, number>();
-      (data as any[]).forEach((row) => {
-        const songId = row.song_id as string | null;
-        if (!songId) return;
-        counts.set(songId, (counts.get(songId) || 0) + 1);
-      });
-      return Array.from(counts.entries()).map(([song_id, pulse_count]) => ({
-        song_id,
-        pulse_count,
-      }));
+      const { data, error } = await (supabase as any).rpc('get_pulse_counts');
+      if (error) throw error;
+      return ((data as any[]) || []).map((row: any) => ({
+        song_id: String(row.song_id),
+        pulse_count: Number(row.pulse_count),
+      })) as SongPulseCount[];
     },
     staleTime: 1000 * 60,
     refetchInterval: 1000 * 60,
@@ -573,52 +529,14 @@ export function useArtistFollowerCounts() {
         countsByArtist.set(artistId, 0);
       });
 
-      try {
-        if (canUseGetArtistFollowCountsRpc !== false) {
-          const { data, error } = await (supabase as any).rpc('get_artist_follow_counts', {
-            artist_ids: artistIds,
-          });
-
-          if (!error && Array.isArray(data)) {
-            canUseGetArtistFollowCountsRpc = true;
-            data.forEach((row: any) => {
-              const artistId = String(row?.artist_id || '').trim();
-              if (!artistId) return;
-              const count = Number(row?.follower_count || 0);
-              const normalizedCount = Math.max(0, Number.isFinite(count) ? Math.floor(count) : 0);
-              countsByArtist.set(artistId, normalizedCount);
-            });
-
-            return Array.from(countsByArtist.entries()).map(([artist_id, follower_count]) => ({
-              artist_id,
-              follower_count,
-            }));
-          }
-
-          canUseGetArtistFollowCountsRpc = false;
-        }
-      } catch {
-        // Ignore RPC failures and continue to table fallback.
-      }
-
-      const { data, error } = await supabase.from('liked_artists').select('artist_id, user_id');
-      if (!error && data) {
-        const perArtistFollowers = new Map<string, Set<string>>();
-        (data as any[]).forEach((row, index) => {
-          const artistId = String(row.artist_id || '').trim();
-          if (!artistId) return;
-          const userId = String(row.user_id || '').trim() || `anon-${index}`;
-          const existing = perArtistFollowers.get(artistId);
-          if (existing) {
-            existing.add(userId);
-          } else {
-            perArtistFollowers.set(artistId, new Set([userId]));
-          }
-        });
-        perArtistFollowers.forEach((userIds, artistId) => {
-          countsByArtist.set(artistId, userIds.size);
-        });
-      }
+      const { data, error } = await (supabase as any).rpc('get_artist_follow_counts', {
+        artist_ids: artistIds,
+      });
+      if (error) throw error;
+      ((data as any[]) || []).forEach((row: any) => {
+        const artistId = String(row?.artist_id || '').trim();
+        if (artistId) countsByArtist.set(artistId, Math.max(0, Math.floor(Number(row?.follower_count) || 0)));
+      });
 
       return Array.from(countsByArtist.entries()).map(([artist_id, follower_count]) => ({
         artist_id,
@@ -626,59 +544,34 @@ export function useArtistFollowerCounts() {
       }));
     },
     staleTime: 1000 * 10,
-    refetchInterval: 10000,
-    placeholderData: () => artists.map(a => ({ artist_id: a.id, follower_count: 0 })),
+    refetchInterval: BACKUP_REFRESH_MS,
+    placeholderData: (shown) => shown ?? artists.map(a => ({ artist_id: a.id, follower_count: 0 })),
   });
 }
 
+let totalsCache: { from: SongPopularity[]; totals: ArtistStreamTotal[] } | null = null;
+
+/** Added up from the very same numbers the songs show, so the two always agree. */
 export function useArtistStreamTotals() {
-  usePopularityRealtime();
   const { songs } = useMergedCatalog();
+  const { data: popularity, isLoading } = useSongPopularity();
 
-  return useQuery({
-    queryKey: ['artist-stream-totals', songs.length],
-    queryFn: async () => {
-      let popularityData: SongPopularity[] = mergeSongPopularity([], songs);
-      if (canUseGetSongPopularityRpc !== false) {
-        const { data, error } = await supabase.rpc('get_song_popularity');
-        if (!error && data) {
-          canUseGetSongPopularityRpc = true;
-          popularityData = mergeSongPopularity(data as SongPopularity[], songs);
-        } else {
-          canUseGetSongPopularityRpc = false;
-        }
-      }
+  const data = useMemo(() => {
+    if (totalsCache?.from === popularity) return totalsCache.totals;
+    const songToArtist = new Map<string, string>(songs.map((song) => [String(song.id), song.artistId]));
+    const totals = new Map<string, number>();
+    popularity.forEach((row) => {
+      const artistId = songToArtist.get(String(row.song_id || '').trim());
+      if (artistId) totals.set(artistId, (totals.get(artistId) || 0) + numberOrZero(row.play_count));
+    });
+    totalsCache = {
+      from: popularity,
+      totals: Array.from(totals, ([artist_id, stream_count]) => ({ artist_id, stream_count })),
+    };
+    return totalsCache.totals;
+  }, [popularity, songs]);
 
-      const songToArtist = new Map<string, string>(songs.map((song) => [song.id, song.artistId]));
-      const totals = new Map<string, number>();
-
-      popularityData.forEach((row) => {
-        const songId = String(row.song_id || '').trim();
-        if (!songId) return;
-        const artistId = songToArtist.get(songId);
-        if (!artistId) return;
-        const count = Number(row.play_count || 0);
-        totals.set(artistId, (totals.get(artistId) || 0) + count);
-      });
-
-      return Array.from(totals.entries()).map(([artist_id, stream_count]) => ({
-        artist_id,
-        stream_count,
-      }));
-    },
-    staleTime: 1000 * 10,
-    refetchInterval: 10000,
-    placeholderData: () => {
-      const seed = mergeSongPopularity([], songs);
-      const songToArtist = new Map<string, string>(songs.map(s => [s.id, s.artistId]));
-      const totals = new Map<string, number>();
-      seed.forEach(row => {
-        const artistId = songToArtist.get(String(row.song_id || ''));
-        if (artistId) totals.set(artistId, (totals.get(artistId) || 0) + (row.play_count || 0));
-      });
-      return Array.from(totals.entries()).map(([artist_id, stream_count]) => ({ artist_id, stream_count }));
-    },
-  });
+  return { data, isLoading };
 }
 
 export function useRankedSongs() {

@@ -39,7 +39,7 @@ export function ActivityBoard({ artistId }: { artistId: string }) {
 
   // All-time streams come from the same count the artist's public page shows:
   // the record's stream history from before plays were logged here, plus every
-  // play since, a shared Room or battle listen counted once. artist_activity()
+  // play since, from everywhere. artist_activity()
   // only counts raw play rows on songs it owns by id, so N3M3SIS's Studio read
   // about 180 all time while their page read 1,641. One number, both places.
   const { data: popularity } = useSongPopularity();

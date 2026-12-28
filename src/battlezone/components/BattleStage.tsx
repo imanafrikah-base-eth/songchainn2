@@ -74,7 +74,7 @@ interface BattleStageProps {
   launchedAt?: string | null;
   /** The battle is live and not ended. Music only plays while this is true. */
   live: boolean;
-  /** Which battle this is, so a song heard here counts as one stream for the room. */
+  /** Which battle this is, so a song heard here is known to be from this battle. */
   battleId?: string | null;
   ended: boolean;
   compact?: boolean;
@@ -283,8 +283,8 @@ const BattleStage = ({
       }
 
       // A battle is a listening room too: once this song has been playing for
-      // half a minute it is a stream for the artist, counted once for the
-      // whole battle room however many people are watching.
+      // half a minute it is a stream for the artist, one for every person
+      // listening.
       if (!el.paused && offset >= STREAM_AFTER_SECONDS && battleId) {
         countBattleStream(track, battleId, countedRef.current);
       }

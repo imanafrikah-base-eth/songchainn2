@@ -205,7 +205,7 @@ export function useAudienceInteractions() {
     const next = isLiked ? likedArtists.filter((id) => id !== artistId) : [...likedArtists, artistId];
 
     const applyCount = (change: number) => {
-      queryClient.setQueryData(['artist-follower-counts'], (old: any[] | undefined) => {
+      queryClient.setQueriesData({ queryKey: ['artist-follower-counts'] }, (old: any[] | undefined) => {
         if (!old) return old;
         return old.map((item: any) =>
           String(item.artist_id) === String(artistId)
