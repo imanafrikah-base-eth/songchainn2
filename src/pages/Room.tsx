@@ -1608,7 +1608,7 @@ export default function Room() {
     toast.success(`${song.title} is in the line`, {
       // Where it sits, and what it cost, said once and plainly.
       description: [
-        result.ahead === 0 ? 'It plays next, for everyone in the Room.' : `Number ${result.ahead + 1} in the line.`,
+        result.ahead === 0 ? 'You are first in the line. Your songs never play back to back.' : `Number ${result.ahead + 1} in the line.`,
         result.pointsLeft == null ? 'That was one point.' : `That was one point, you have ${result.pointsLeft.toLocaleString()} left.`,
       ].join(' '),
     });
