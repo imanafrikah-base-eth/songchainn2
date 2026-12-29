@@ -5,10 +5,31 @@ import { supabase } from '@/integrations/supabase/client';
 import { setRoomListening } from '@/lib/playSource';
 import { mixFor } from '@/lib/djMix';
 import { moveGains, sameArtist } from '@/lib/djBrain';
-import { downloadAhead, keepOnlyAhead, trackSrc } from '@/lib/trackAhead';
+import { toast } from 'sonner';
+import { copyLimit, downloadAhead, hasCopy, keepOnlyAhead, savingData, takeSavedCopy, trackSrc } from '@/lib/trackAhead';
 
 /** Further from the Room than this, a listener is moved to it. Closer, the music is left alone. */
 const ROOM_REJOIN_SECONDS = 15;
+
+/** Nothing more is needed from the network for this record. */
+function isAllHere(audio: HTMLAudioElement): boolean {
+  if (audio.src.startsWith('blob:')) return true;
+  const { buffered, duration, currentTime } = audio;
+  for (let i = 0; i < buffered.length; i += 1) {
+    if (buffered.start(i) <= currentTime + 0.5 && buffered.end(i) >= duration - 1) return true;
+  }
+  return false;
+}
+
+/** Keep a copy of the record playing, once it has settled in and only if the browser has not
+ *  taken all of it already. */
+function copyPlaying(audio: HTMLAudioElement, url: string) {
+  if (audio.currentTime < 5 || isAllHere(audio)) return;
+  downloadAhead(url, copyLimit());
+}
+
+/** The line is gone but the song is on the device: play it from there. */
+const canPlayCopy = (audio: HTMLAudioElement, url: string) => hasCopy(url) && !audio.src.startsWith('blob:');
 
 /** Where the Room's schedule says every listener should be right now. */
 export interface RoomSyncTarget {
@@ -186,6 +207,20 @@ function plannedMix(from: string | null | undefined, to: string | null | undefin
   return plan && !canMixByVolume() ? { ...plan, move: 'cut' as const, seconds: 0.5 } : plan;
 }
 
+/** Random, but never the same artist twice running when anyone else is in the queue. The pick
+ *  is kept until the song changes, so the one downloaded ahead is the one that plays. */
+function pickShuffled(current: Song, queue: Song[], kept: { current: { fromId: string; id: string } | null }): number {
+  const at = queue.findIndex((s) => s.id === current.id);
+  const known = kept.current?.fromId === current.id ? queue.findIndex((s) => s.id === kept.current?.id) : -1;
+  if (known >= 0 && known !== at) return known;
+  const others = queue.map((_, i) => i).filter((i) => i !== at);
+  const fresh = others.filter((i) => !sameArtist(current, queue[i]));
+  const from = fresh.length ? fresh : others;
+  const picked = from.length ? from[Math.floor(Math.random() * from.length)] : at;
+  kept.current = queue[picked] ? { fromId: current.id, id: queue[picked].id } : null;
+  return picked;
+}
+
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const [currentSong, setCurrentSong] = useState<Song | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -210,6 +245,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const nextAudioRef = useRef<HTMLAudioElement | null>(null);
   const playNextRef = useRef<(auto?: boolean) => void>(() => {});
+  const forceSetSongRef = useRef<(song: Song, options?: { startTime?: number; shouldPlay?: boolean; live?: boolean }) => Promise<boolean>>(async () => false);
   const crossfadeTriggeredRef = useRef(false);
   const isCrossfadingRef = useRef(false);
   // The change under way: its number, and how to finish it now (null while the record loads).
@@ -217,6 +253,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const finishMixRef = useRef<(() => void) | null>(null);
   // The record still loading for a change, so a second tap does not start its load over.
   const loadingSongIdRef = useRef<string | null>(null);
+  // That record itself, when its load began, and whether it was the player's own change.
+  const loadingRef = useRef<{ song: Song; since: number; planned: boolean } | null>(null);
+  // The next record would not load: it comes in when the one playing has run out.
+  const nextAtEndRef = useRef<Song | null>(null);
+  // The next song on shuffle, picked early so it can be downloaded before it is due.
+  const shufflePickRef = useRef<{ fromId: string; id: string } | null>(null);
   // Someone tapped for this change, so it comes in on the short fade, not the long DJ move.
   const hurryMixRef = useRef(false);
   const volumeRef = useRef(readStoredVolume());
@@ -232,7 +274,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const loadIdRef = useRef(0);
   // Where the record loading now will start. Until it gets there it is silent and its clock is not shown.
   const pendingSeekRef = useRef<number | null>(null);
-  // The Room's network: when sound data last arrived, when we last reloaded, how many tries,
+  // The player's network: when sound data last arrived, when we last reloaded, how many tries,
   // and whether this listener is on the way back to the Room after a long drop.
   const roomHealthRef = useRef({ heardAt: 0, reloadedAt: 0, tries: 0, rejoining: false });
   // The scheduled play this device is on. A new one of the same song is a rewind.
@@ -367,6 +409,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const handleEnded = () => {
       // The old record running out under a mix is the mix working.
       if (isCrossfadingRef.current) return;
+      const waitingNext = nextAtEndRef.current;
+      if (waitingNext) {
+        void forceSetSongRef.current(waitingNext, { shouldPlay: true });
+        return;
+      }
       // Only trigger next song if crossfade wasn't already started
       if (!crossfadeTriggeredRef.current) {
         playNextRef.current(true);
@@ -409,6 +456,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const mixId = ++mixIdRef.current;
     finishMixRef.current = null;
     loadingSongIdRef.current = song.id;
+    loadingRef.current = { song, since: Date.now(), planned };
+    nextAtEndRef.current = null;
     hurryMixRef.current = !planned;
     isCrossfadingRef.current = true;
     setIsCrossfading(true);
@@ -433,6 +482,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         // The network, not the browser. Keep the record playing; the Room tries again in a second.
         isCrossfadingRef.current = false;
         setIsCrossfading(false);
+        return;
+      }
+      if ((err as Error | null)?.name !== 'NotAllowedError') {
+        isCrossfadingRef.current = false;
+        setIsCrossfading(false);
+        // Let the record playing run out first when nobody asked to leave it.
+        if (planned && !currentAudio.ended && !currentAudio.error) nextAtEndRef.current = song;
+        else void forceSetSongRef.current(song, { shouldPlay: true });
         return;
       }
       try {
@@ -495,6 +552,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Swap refs — next audio becomes current
       audioRef.current = nextAudio;
       nextAudioRef.current = currentAudio;
+      roomHealthRef.current = { ...roomHealthRef.current, heardAt: Date.now(), tries: 0 };
 
       if (Number.isFinite(nextAudio.duration)) setDuration(nextAudio.duration);
       setCurrentTime(nextAudio.currentTime);
@@ -524,6 +582,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         ? options.startTime
         : 0;
     const loadId = ++loadIdRef.current;
+    nextAtEndRef.current = null;
+    roomHealthRef.current.reloadedAt = Date.now();
     const askedAt = performance.now();
     const isStale = () => loadId !== loadIdRef.current || audioRef.current !== audio;
 
@@ -616,11 +676,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       return true;
     } catch (err) {
       if (isStale()) return true; // A newer load has the player.
-      if (isRoomModeRef.current && !audio.paused && (err as Error | null)?.name !== 'NotAllowedError') {
+      if (!audio.paused && (err as Error | null)?.name !== 'NotAllowedError') {
         // The network, not the browser: still playing as far as the listener is concerned.
-        // syncRoom keeps trying until the music is back.
+        // syncRoom (in the Room) or keepPlaying (everywhere else) tries until the music is back.
         setIsPlaying(true);
         return true;
+      }
+      if ((err as Error | null)?.name === 'AbortError') {
+        // Paused while it was loading. Its place in the song is kept for the next tap.
+        setIsPlaying(false);
+        return false;
       }
       audio.muted = false;
       pendingSeekRef.current = null;
@@ -629,17 +694,122 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [landMix]);
 
-  // Signs of life from the network, read by the Room's once a second check in syncRoom.
+  useEffect(() => {
+    forceSetSongRef.current = forceSetSong;
+  }, [forceSetSong]);
+
+  // Outside the Room: once a second, make sure a network drop never ends the music. The song
+  // carries on from the exact place it stopped, however long that took.
+  const keepPlayingRef = useRef<() => void>(() => {});
+  // Times the song's own server answered while the song still would not play: a broken file, not the line.
+  const answeredRef = useRef(0);
+  const keepPlaying = useCallback(() => {
+    if (isRoomModeRef.current || !isPlayingRef.current) return;
+    const audio = audioRef.current;
+    const song = currentSongRef.current;
+    if (!audio || !song) return;
+    const health = roomHealthRef.current;
+
+    const loading = loadingRef.current;
+    if (isCrossfadingRef.current) {
+      if (loadingSongIdRef.current === null || !loading) return; // The mix is under way.
+      // The next record hangs. Bring it in on its own once there is nothing left to hear, or
+      // when somebody asked for it and has waited.
+      if (audio.ended || audio.error || (!loading.planned && Date.now() - loading.since > 6000)) {
+        void forceSetSong(loading.song, { shouldPlay: true });
+      }
+      return;
+    }
+
+    if (audio.paused || audio.ended) return;
+    if (!audio.error && audio.readyState >= 3) {
+      health.tries = 0;
+      answeredRef.current = 0;
+      copyPlaying(audio, song.audioUrl);
+      return;
+    }
+    if (canPlayCopy(audio, song.audioUrl)) {
+      void forceSetSong(song, { shouldPlay: true, startTime: pendingSeekRef.current ?? audio.currentTime });
+      return;
+    }
+    void takeSavedCopy(song.audioUrl);
+    // Leave a slow line to it, and reload only one that has gone quiet.
+    const now = Date.now();
+    const wait = audio.error ? Math.min(1000 * 2 ** health.tries, 10_000) : 8000;
+    if (navigator.onLine === false || now - Math.max(health.heardAt, health.reloadedAt) < wait) return;
+
+    if (audio.error) {
+      if (answeredRef.current >= 3) {
+        answeredRef.current = 0;
+        health.tries = 0;
+        audio.pause();
+        setIsPlaying(false);
+        toast.error('This song could not load. Try another one.');
+        return;
+      }
+      const control = new AbortController();
+      const askedFor = song.id;
+      fetch(song.audioUrl, { mode: 'no-cors', cache: 'no-store', headers: { Range: 'bytes=0-1' }, signal: control.signal })
+        .then(() => {
+          if (currentSongRef.current?.id === askedFor) answeredRef.current += 1;
+          control.abort();
+        })
+        .catch(() => undefined);
+    }
+    health.tries += 1;
+    void forceSetSong(song, { shouldPlay: true, startTime: pendingSeekRef.current ?? audio.currentTime });
+  }, [forceSetSong]);
+
+  useEffect(() => {
+    keepPlayingRef.current = keepPlaying;
+  }, [keepPlaying]);
+
+  useEffect(() => {
+    answeredRef.current = 0;
+    roomHealthRef.current.tries = 0;
+  }, [currentSong?.id]);
+
+  useEffect(() => {
+    if (isRoomMode || !isPlaying) return;
+    const timer = window.setInterval(() => keepPlayingRef.current(), 1000);
+    return () => window.clearInterval(timer);
+  }, [isRoomMode, isPlaying]);
+
+  // Start the record again from where it is, loading it afresh when the network lost it.
+  const resume = useCallback(() => {
+    const audio = audioRef.current;
+    const song = currentSongRef.current;
+    if (!audio) return;
+    if (song && (audio.error || (audio.readyState === 0 && pendingSeekRef.current !== null))) {
+      void forceSetSong(song, { shouldPlay: true, startTime: pendingSeekRef.current ?? audio.currentTime });
+      return;
+    }
+    const started = audio.play();
+    setIsPlaying(true);
+    started.catch((err: Error | null) => {
+      // A line that is down is keepPlaying's to mend; only a pause or a refusal stops it here.
+      if (audio.paused || err?.name === 'NotAllowedError') setIsPlaying(false);
+    });
+  }, [forceSetSong]);
+
+  // Signs of life from the network, read once a second by syncRoom and keepPlaying.
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     const onProgress = () => { roomHealthRef.current.heardAt = Date.now(); };
     // Back online: try again now, not at the end of a long wait.
-    const onOnline = () => { roomHealthRef.current.tries = 0; roomHealthRef.current.heardAt = 0; };
+    const onOnline = () => {
+      roomHealthRef.current = { ...roomHealthRef.current, tries: 0, heardAt: 0, reloadedAt: 0 };
+      keepPlayingRef.current();
+    };
+    // Run dry: if the song is on the device, go to that copy this instant.
+    const onWaiting = () => keepPlayingRef.current();
     audio.addEventListener('progress', onProgress);
+    audio.addEventListener('waiting', onWaiting);
     window.addEventListener('online', onOnline);
     return () => {
       audio.removeEventListener('progress', onProgress);
+      audio.removeEventListener('waiting', onWaiting);
       window.removeEventListener('online', onOnline);
     };
   }, [audioVersion]);
@@ -675,18 +845,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     landMix();
     if (audioRef.current) {
       if (audioRef.current.paused && !midChange) {
-        audioRef.current.play().then(() => {
-          setIsPlaying(true);
-        }).catch(() => {
-          setIsPlaying(false);
-        });
+        resume();
       } else {
         audioRef.current.pause();
         nextAudioRef.current?.pause();
         setIsPlaying(false);
       }
     }
-  }, [landMix]);
+  }, [landMix, resume]);
 
   const pause = useCallback(() => {
     landMix();
@@ -714,23 +880,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [landMix]);
 
   const play = useCallback(() => {
-    if (audioRef.current && currentSong) {
-      audioRef.current.play().then(() => {
-        setIsPlaying(true);
-      }).catch(() => {
-        setIsPlaying(false);
-      });
-    }
-  }, [currentSong]);
+    if (audioRef.current && currentSong) resume();
+  }, [currentSong, resume]);
 
   const seekTo = useCallback((time: number) => {
     if (isRoomModeRef.current) return;
     landMix();
-    if (audioRef.current) {
-      audioRef.current.currentTime = time;
-      setCurrentTime(time);
+    const audio = audioRef.current;
+    const song = currentSongRef.current;
+    if (!audio) return;
+    if (nextAtEndRef.current) {
+      nextAtEndRef.current = null;
+      crossfadeTriggeredRef.current = false;
     }
-  }, [landMix]);
+    if (song && (audio.error || pendingSeekRef.current !== null)) {
+      // Still on its way to another place, or lost to the network: load it at the new one.
+      void forceSetSong(song, { shouldPlay: isPlayingRef.current, startTime: time });
+      return;
+    }
+    audio.currentTime = time;
+    setCurrentTime(time);
+  }, [forceSetSong, landMix]);
 
   const setVolume = useCallback((newVolume: number) => {
     const clamped = Math.max(0, Math.min(1, Number.isFinite(newVolume) ? newVolume : DEFAULT_VOLUME));
@@ -838,9 +1008,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const el = audioRef.current ?? audio;
         const duration = Number.isFinite(el.duration) ? el.duration : 0;
         const delta = key === 'ArrowLeft' ? -10 : 10;
-        const next = Math.max(0, duration > 0 ? Math.min(duration, el.currentTime + delta) : el.currentTime + delta);
-        el.currentTime = next;
-        setCurrentTime(next);
+        const from = pendingSeekRef.current ?? el.currentTime;
+        seekTo(Math.max(0, duration > 0 ? Math.min(duration, from + delta) : from + delta));
         return;
       }
       if (key === 'm' || key === 'M') {
@@ -851,7 +1020,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [landMix, setVolume, togglePlay]);
+  }, [landMix, seekTo, setVolume, togglePlay]);
 
   const fadeVolume = useCallback((from: number, to: number, durationMs: number) => {
     const audio = audioRef.current;
@@ -902,11 +1071,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     let nextIndex: number;
 
     if (shuffleMode) {
-      // Random, but never the same artist twice running when anyone else is in the queue.
-      const others = queue.map((_, i) => i).filter((i) => i !== currentIndex);
-      const fresh = others.filter((i) => !sameArtist(currentSong, queue[i]));
-      const from = fresh.length ? fresh : others;
-      nextIndex = from.length ? from[Math.floor(Math.random() * from.length)] : currentIndex;
+      nextIndex = pickShuffled(currentSong, queue, shufflePickRef);
     } else if (currentIndex === queue.length - 1) {
       if (repeatMode === 'all') {
         nextIndex = 0;
@@ -931,6 +1096,31 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (isPlaying) crossfadeToSong(nextSong, auto);
     else playSong(nextSong, { force: isRoomMode });
   }, [currentSong, queue, repeatMode, shuffleMode, isPlaying, crossfadeToSong, playSong, isRoomMode]);
+
+  // Once somebody has settled into a record and all of it is here, bring the next one too, so a
+  // drop at the change is never heard. A song skipped early costs nobody data, and on data saver
+  // it waits for the last minute.
+  const wantsNext = isPlaying && duration > 0 && currentTime > (savingData() ? duration - 60 : Math.min(30, duration / 2));
+  useEffect(() => {
+    // Only this record's copy is kept from the ones before it.
+    if (!isRoomMode && currentSong) keepOnlyAhead([currentSong.audioUrl], [audioRef.current?.src ?? '', nextAudioRef.current?.src ?? '']);
+  }, [currentSong, isRoomMode]);
+  useEffect(() => {
+    if (isRoomMode || !wantsNext || !currentSong || repeatMode === 'one') return;
+    const fetchNext = () => {
+      const audio = audioRef.current;
+      if (!audio || isCrossfadingRef.current || !(isAllHere(audio) || hasCopy(currentSong.audioUrl))) return;
+      const i = queue.findIndex((s) => s.id === currentSong.id);
+      const index = shuffleMode ? pickShuffled(currentSong, queue, shufflePickRef) : i + 1 < queue.length ? i + 1 : repeatMode === 'all' ? 0 : -1;
+      const next = queue[index];
+      if (!next || next.id === currentSong.id) return;
+      keepOnlyAhead([currentSong.audioUrl, next.audioUrl], [audio.src, nextAudioRef.current?.src ?? '']);
+      downloadAhead(next.audioUrl);
+    };
+    fetchNext();
+    const timer = window.setInterval(fetchNext, 2000);
+    return () => window.clearInterval(timer);
+  }, [currentSong, isRoomMode, queue, repeatMode, shuffleMode, wantsNext]);
 
   // A planned move out of this record starts as early as the move is long.
   useEffect(() => {
@@ -1092,8 +1282,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const held = [audio?.src ?? '', nextAudioRef.current?.src ?? ''];
     keepOnlyAhead(next ? [song.audioUrl, next.audioUrl] : [song.audioUrl], held);
     if (next && nextStartsAtMs !== null) {
-      const buffered = audio && audio.buffered.length ? audio.buffered.end(audio.buffered.length - 1) : 0;
-      const hasAll = !!audio && Number.isFinite(audio.duration) && buffered >= audio.duration - 1;
+      const hasAll = !!audio && Number.isFinite(audio.duration) && (isAllHere(audio) || hasCopy(song.audioUrl));
       if (hasAll || nextStartsAtMs - Date.now() < 90_000) downloadAhead(next.audioUrl);
     }
 
@@ -1131,7 +1320,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const now = Date.now();
       const quietFor = now - Math.max(health.heardAt, health.reloadedAt);
       const wait = audio.error ? Math.min(1000 * 2 ** health.tries, 10_000) : 8000;
-      if (navigator.onLine !== false && quietFor >= wait) {
+      const copy = canPlayCopy(audio, song.audioUrl);
+      if (copy || (navigator.onLine !== false && quietFor >= wait)) {
         health.reloadedAt = now;
         health.tries += 1;
         // Once a long drop has sent them back to the Room, every try after it goes there too.
@@ -1142,6 +1332,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     } else {
       health.tries = 0;
       if (pendingSeekRef.current === null) health.rejoining = false;
+      copyPlaying(audio, song.audioUrl);
     }
 
     if (rejoin && pendingSeekRef.current === null && !audio.error && audio.readyState >= 1) {
