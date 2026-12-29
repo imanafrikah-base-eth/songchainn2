@@ -352,8 +352,11 @@ export function useProfilePopularity() {
  * follows plays as they land (IMan, 28 Dec 2026) and keeps what it is showing
  * while it reads the counts again, so it never blinks out and fills back in,
  * and songs on the same number of plays keep the same order.
+ *
+ * `fits` says which songs may be shown. It has to be asked here, before the list is cut:
+ * a page that filtered the finished ten was left with eight (29 Dec 2026).
  */
-export function useTodayHotSongs(limit = 10) {
+export function useTodayHotSongs(limit = 10, fits?: (song: Song) => boolean) {
   usePopularityRealtime();
   // Keyed by today's date in CAT (UTC+2), so the list resets itself at midnight
   // CAT with no bleed from yesterday.
@@ -361,9 +364,9 @@ export function useTodayHotSongs(limit = 10) {
   const nowAsCat = new Date(Date.now() + CAT_OFFSET_MS);
   const todayCat = nowAsCat.toISOString().slice(0, 10); // "YYYY-MM-DD" in CAT
   const { songs } = useMergedCatalog();
-  // Read more than is shown, so songs this device has not loaded yet cannot
-  // leave the list short.
-  const readLimit = Math.max(limit * 3, 30);
+  // Every song played today. Cut any shorter, the database picks between the many songs
+  // tied on one play as it likes, and the list changed from one read to the next.
+  const readLimit = 500;
 
   const query = useQuery({
     // The day is the only thing that resets this list. The catalogue used to be
@@ -396,10 +399,10 @@ export function useTodayHotSongs(limit = 10) {
       .sort((a, b) => b.playsToday - a.playsToday || a.songId.localeCompare(b.songId))
       .flatMap(({ songId, playsToday }) => {
         const song = byId.get(songId);
-        return song ? [{ song, playsToday }] : [];
+        return song && (!fits || fits(song)) ? [{ song, playsToday }] : [];
       })
       .slice(0, limit) as TodayHotSong[];
-  }, [query.data, songs, limit]);
+  }, [query.data, songs, limit, fits]);
 
   return {
     data,
@@ -465,13 +468,13 @@ export interface WeeklyTopSong {
  * quiet week with songs nobody played; those are left off, because a chart
  * place has to be earned.
  */
-export function useWeeklyTopSongs(limit = 10) {
+export function useWeeklyTopSongs(limit = 10, fits?: (song: Song) => boolean) {
   usePopularityRealtime();
   const todayCat = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const { songs } = useMergedCatalog();
-  // Read more than is shown, so a song this device has not loaded yet cannot
-  // leave the list short.
-  const readLimit = Math.max(limit * 3, 30);
+  // Read more than is shown (50 is the most the database gives), so a song that does not
+  // fit, or that this device has not loaded yet, cannot leave the list short.
+  const readLimit = 50;
 
   const query = useQuery({
     queryKey: ['weekly-top-songs', readLimit, todayCat],
@@ -492,10 +495,10 @@ export function useWeeklyTopSongs(limit = 10) {
     return (query.data ?? [])
       .flatMap(({ songId, playsWeek }): WeeklyTopSong[] => {
         const song = byId.get(songId);
-        return song ? [{ song, playsWeek }] : [];
+        return song && (!fits || fits(song)) ? [{ song, playsWeek }] : [];
       })
       .slice(0, limit);
-  }, [query.data, songs, limit]);
+  }, [query.data, songs, limit, fits]);
 
   return { data, isLoading: query.isLoading, isError: query.isError };
 }

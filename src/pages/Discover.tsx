@@ -89,7 +89,8 @@ export default function Discover() {
   const [sortMode, setSortMode] = useState<'trending' | 'newest'>('trending');
   const [showFilters, setShowFilters] = useState(true);
   const { user } = useAuth();
-  const { data: todayHotSongs = [] } = useTodayHotSongs(5);
+  const { catalogOnFront, songOnChart } = useFrontStore();
+  const { data: todayHotSongs = [] } = useTodayHotSongs(5, songOnChart);
   const playerState = useSafePlayerState();
   const { playQueue } = usePlayerActions();
   const { data: likedSongIds = [] } = useUserLikes();
@@ -141,7 +142,6 @@ export default function Discover() {
       .map(([genre]) => genre as Genre);
   }, [likedSongIds, allSongs]);
 
-  const { catalogOnFront } = useFrontStore();
   const newReleases = useMemo(
     () =>
       catalogs

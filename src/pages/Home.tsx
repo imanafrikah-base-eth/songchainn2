@@ -11,7 +11,7 @@ import { ScrollRail } from '@/components/ScrollRail';
 import { NowPlayingBars } from '@/components/NowPlayingBars';
 import { useRankedArtists, useRecentlyLikedSongs, useTodayHotSongs, useWeeklyTopSongs } from '@/hooks/usePopularity';
 import { usePublishedCatalog } from '@/hooks/usePublishedCatalog';
-import { catalogEarnedPlacement, earnedPlacement, indexSongs } from '@/lib/placement';
+import { catalogEarnedPlacement, indexSongs } from '@/lib/placement';
 import { useAuth } from '@/context/AuthContext';
 import { useRoomOnlineCount } from '@/hooks/useRoomOnlineCount';
 import { usePlayerActions, useSafePlayerState } from '@/context/PlayerContext';
@@ -191,16 +191,15 @@ function getPlaylistGradient(playlist: { id: string; name: string; mood?: string
 
 export default function Home() {
   const { rankedArtists: allRankedArtists } = useRankedArtists();
-  const { songOnFront, catalogOnFront, artistOnFront } = useFrontStore();
+  const { songOnFront, songOnChart, catalogOnFront, artistOnFront } = useFrontStore();
   // The front of Home is the front store: only artists who rep the place.
   const rankedArtists = useMemo(
     () => allRankedArtists.filter((a) => artistOnFront(a.id)),
     [allRankedArtists, artistOnFront],
   );
   const { audienceProfile, refreshProfile, user } = useAuth();
-  const { data: todayHotSongs = [], isPlaceholderData: hotStillComing } = useTodayHotSongs(10);
-  // Twice what is shown, because the front store filter comes off the top.
-  const { data: weeklyTopSongs, isLoading: weeklyLoading, isError: weeklyFailed } = useWeeklyTopSongs(20);
+  const { data: todayHotSongs = [], isPlaceholderData: hotStillComing } = useTodayHotSongs(10, songOnChart);
+  const { data: weeklyTopSongs, isLoading: weeklyLoading, isError: weeklyFailed } = useWeeklyTopSongs(10, songOnChart);
   const { playlists, createPlaylist, addSongsToPlaylist, likedArtists } = useAudienceInteractions();
   const { toast } = useToast();
   const { createPost } = useSocial();
@@ -278,10 +277,6 @@ export default function Home() {
     });
     return sorted.filter((catalog) => isCatalogNew(catalog) && catalogOnFront(catalog, songById));
   }, [catalogs, catalogOnFront, songById]);
-  const hotTodaySongs = useMemo(
-    () => todayHotSongs.filter(({ song }) => earnedPlacement(song) && songOnFront(song)),
-    [todayHotSongs, songOnFront],
-  );
   // The last three songs anyone liked, by front store artists. A rough mix counts: the hearts put it here.
   const likedLately = useRecentlyLikedSongs();
   const recentlyLiked = useMemo(
@@ -290,16 +285,12 @@ export default function Home() {
   );
   // Two charts, both always on screen: today's count since midnight, and the last seven days.
   const todayRows = useMemo(
-    () => hotTodaySongs.map(({ song, playsToday }) => ({ song, count: playsToday })),
-    [hotTodaySongs],
+    () => todayHotSongs.map(({ song, playsToday }) => ({ song, count: playsToday })),
+    [todayHotSongs],
   );
   const weekRows = useMemo(
-    () =>
-      weeklyTopSongs
-        .filter(({ song }) => earnedPlacement(song) && songOnFront(song))
-        .slice(0, 10)
-        .map(({ song, playsWeek }) => ({ song, count: playsWeek })),
-    [weeklyTopSongs, songOnFront],
+    () => weeklyTopSongs.map(({ song, playsWeek }) => ({ song, count: playsWeek })),
+    [weeklyTopSongs],
   );
   // The page opens on one record at size rather than on copy about the app.
   // Newest release first, then whatever is hottest, then anything at all: Home
@@ -382,7 +373,7 @@ export default function Home() {
   // never disagree about what the record of the day is. See src/lib/heroPick.ts.
   const heroPick = useMemo<HeroFeature | null>(() => {
     const pick = pickHeroSong({
-      hotToday: hotTodaySongs.map(({ song }) => song),
+      hotToday: todayHotSongs.map(({ song }) => song),
       newMusic: songsFromCatalogs(newReleases),
       allSongs: allSongs.filter(songOnFront),
     });
@@ -396,7 +387,7 @@ export default function Home() {
       label: pick.label,
       href: songPath(pick.song),
     };
-  }, [hotTodaySongs, newReleases, allSongs, songsFromCatalogs, songOnFront]);
+  }, [todayHotSongs, newReleases, allSongs, songsFromCatalogs, songOnFront]);
   // Nothing is shown until today's counts have actually landed, otherwise the
   // newest release wins the pick for a moment and is then swapped for the real
   // number one, which reads as a flash.

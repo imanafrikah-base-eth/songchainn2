@@ -41,7 +41,6 @@ import { HomeHero, type HeroFeature } from '@/components/HomeHero';
 import { useSettledHero } from '@/hooks/useSettledHero';
 import { pickHeroSong } from '@/lib/heroPick';
 import { useFrontStore } from '@/hooks/useFrontStore';
-import { earnedPlacement } from '@/lib/placement';
 import { GenreExplorer } from '@/components/GenreExplorer';
 import { ArtistsInMotion } from '@/components/ArtistsInMotion';
 import { MoshaIntroPopup, useMoshaIntroTrigger } from '@/components/MoshaIntroPopup';
@@ -167,17 +166,13 @@ export default function Auth() {
   const { rankedArtists: allRankedArtists } = useRankedArtists();
   // The landing is the front store: only artists who rep the place, and only
   // their records. Everyone else is one search away, never on this page.
-  const { songOnFront, artistOnFront } = useFrontStore();
+  const { songOnFront, songOnChart, artistOnFront } = useFrontStore();
   const rankedArtists = useMemo(
     () => allRankedArtists.filter((a) => artistOnFront(a.id)),
     [allRankedArtists, artistOnFront],
   );
   const { data: popularityData = [] } = useSongPopularity();
-  const { data: allHotTodaySongs = [], isPlaceholderData: hotStillComing } = useTodayHotSongs(10);
-  const hotTodaySongs = useMemo(
-    () => allHotTodaySongs.filter(({ song }) => earnedPlacement(song) && songOnFront(song)),
-    [allHotTodaySongs, songOnFront],
-  );
+  const { data: hotTodaySongs = [], isPlaceholderData: hotStillComing } = useTodayHotSongs(10, songOnChart);
   const { data: songCoins = [] } = useSongCoins();
 
   const dailyMixSong = useMemo<Song>(() => ({
