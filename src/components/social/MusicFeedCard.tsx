@@ -1,3 +1,4 @@
+import { PulseInfo } from '@/components/PulseInfo';
 import { useCallback, useRef, useState, type FormEvent, type SyntheticEvent } from 'react';
 import { Send } from 'lucide-react';
 import type { PostComment } from '@/types/social';
@@ -787,7 +788,7 @@ export function MusicFeedCard({ post, previewComments, onQuickComment, mentions,
               : isSongPulsePost ? <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
               : isSongCommentPost ? <MessageCircle className="w-3.5 h-3.5 text-sky-400 shrink-0" />
               : <Music className="w-3.5 h-3.5 text-white shrink-0" />}
-            {totalPulses > 0 && <span className="text-[11px] text-white/80 tabular-nums shrink-0">❤️‍🔥 {totalPulses.toLocaleString()}</span>}
+            {totalPulses > 0 && <PulseInfo className="text-[11px] text-white/80 tabular-nums shrink-0">❤️‍🔥 {totalPulses.toLocaleString()}</PulseInfo>}
             <div className="overflow-hidden max-w-[180px]">
               <motion.p
                 className="text-xs text-white font-medium whitespace-nowrap"

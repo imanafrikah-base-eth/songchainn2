@@ -1,3 +1,4 @@
+import { PulseInfo } from '@/components/PulseInfo';
 import { artistPath } from '@/lib/slugRoutes';
 import { memo, useMemo } from 'react';
 import { ArtistName } from '@/components/ArtistName';
@@ -114,7 +115,7 @@ export const ArtistCard = memo(function ArtistCard({ artist, index = 0 }: Artist
               <span>{totalFollowers.toLocaleString()}</span>
             </span>
             {totalPulses > 0 && (
-              <span className="tabular-nums text-primary">❤️‍🔥 {totalPulses.toLocaleString()}</span>
+              <PulseInfo className="tabular-nums text-primary">❤️‍🔥 {totalPulses.toLocaleString()}</PulseInfo>
             )}
           </div>
 

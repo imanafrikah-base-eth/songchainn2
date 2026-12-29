@@ -1,3 +1,4 @@
+import { onPulse } from '@/lib/pulseWire';
 import { artistPath, songPath } from '@/lib/slugRoutes';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArtistName } from '@/components/ArtistName';
@@ -469,12 +470,8 @@ export default function Room() {
 
   useEffect(() => {
     if (!roomName) return;
-    const channel = supabase
-      .channel(`pulse-${roomName}`)
-      .on('broadcast', { event: 'pulse' }, (msg) => {
-        const { songId: pulseSongId } = (msg.payload ?? {}) as { songId?: string };
-        if (!pulseSongId) return;
-        if (currentSong && pulseSongId !== currentSong.id) return;
+    const stop = onPulse(({ songId: pulseSongId }) => {
+        if (currentSong && pulseSongId !== String(currentSong.id)) return;
         setRoomPulseSummary(prev => ({ count: (prev?.count ?? 0) + 1 }));
         if (pulseBannerTimeoutRef.current) {
           window.clearTimeout(pulseBannerTimeoutRef.current);
@@ -482,11 +479,10 @@ export default function Room() {
         pulseBannerTimeoutRef.current = window.setTimeout(() => {
           setRoomPulseSummary(null);
         }, 4000);
-      })
-      .subscribe();
+    });
 
     return () => {
-      supabase.removeChannel(channel);
+      stop();
       if (pulseBannerTimeoutRef.current) {
         window.clearTimeout(pulseBannerTimeoutRef.current);
         pulseBannerTimeoutRef.current = null;

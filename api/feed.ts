@@ -73,6 +73,8 @@ export type FeedSong = {
   plays: number;
   /** People who liked it here or backed it on Sparkz, each counted once. */
   supporters: number;
+  /** All-time pulses: listeners marking the moment a song hit them. */
+  pulses: number;
 };
 
 export type FeedArtist = {
@@ -112,7 +114,8 @@ async function loadSignal() {
   const tiers = new Map(auditioned.map((s) => [s.id, s]));
   const verified = new Set(verifiedRows.map((r) => String(r.artist_id)));
   const signal = raw as {
-    plays_week: number; plays_total: number; live_battle: { a: string; b: string } | null;
+    plays_week: number; plays_total: number; pulses_week?: number; pulses_total?: number;
+    song_pulses?: Record<string, number>; live_battle: { a: string; b: string } | null;
     moments: { kind: string; song_id: string | null; artist_id: string | null; at: string; note: string | null }[];
   };
   const songs = new Map(feed.map((s) => [s.id, s]));
@@ -120,7 +123,7 @@ async function loadSignal() {
   const bySlug = new Map(artists.map((a) => [a.slug, a]));
   const top10 = top.flatMap((t) => {
     const song = onFrontChart(tiers.get(t.song_id), verified) ? songs.get(t.song_id) : undefined;
-    return song ? [{ ...song, plays_week: t.plays_week, hearth_slug: bySlug.get(song.artist_slug)?.hearth_slug ?? null }] : [];
+    return song ? [{ ...song, plays_week: t.plays_week, pulses_week: signal.song_pulses?.[t.song_id] ?? 0, hearth_slug: bySlug.get(song.artist_slug)?.hearth_slug ?? null }] : [];
   }).slice(0, 10).map((s, i) => ({ rank: i + 1, ...s }));
   const moments = signal.moments.flatMap((m) => {
     const song = m.song_id ? songs.get(m.song_id) : undefined;
@@ -129,7 +132,8 @@ async function loadSignal() {
     const name = song?.title ?? artist?.name;
     if (!name) return [];
     const from = m.note === "sparkz" ? " on Sparkz" : "";
-    const text = m.kind === "release" ? `${song?.artist ?? ""} released ${name}` : `New support for ${name}${from}`;
+    const text = m.kind === "pulse" ? `${name} was pulsed${m.note ? ` at ${m.note}` : ""}`
+      : m.kind === "release" ? `${song?.artist ?? ""} released ${name}` : `New support for ${name}${from}`;
     return [{ kind: m.kind, at: m.at, text, url: song?.song_url ?? artist?.page_url ?? SITE, artist_slug: artist?.slug ?? song?.artist_slug ?? null, hearth_slug: artist?.hearth_slug ?? null }];
   });
   return {
@@ -142,6 +146,10 @@ async function loadSignal() {
     moments,
     plays_week: signal.plays_week,
     plays_total: signal.plays_total,
+    // A pulse is a listener holding a song at the moment it hits; it lights up every open SONGCHAINN screen.
+    pulses_week: signal.pulses_week ?? 0,
+    pulses_total: signal.pulses_total ?? 0,
+    pulse_note: "A pulse is a listener marking the exact moment a song hits them. It sends a wave across every SONGCHAINN screen open at that second.",
     songs: feed.length,
     artists: artists.length,
     live_battle: signal.live_battle,
@@ -188,7 +196,7 @@ async function rest<T>(query: string): Promise<T[] | null> {
 
 // Published songs with a playable https file, oldest first so a repeated title keeps its
 // plain slug on the first one and later ones get -2, -3. Paused artists are left out.
-export function toFeed(rows: Row[], paused: Set<string>, coins: Map<string, string>, counts: Map<string, { plays: number; supporters: number }> = new Map()): FeedSong[] {
+export function toFeed(rows: Row[], paused: Set<string>, coins: Map<string, string>, counts: Map<string, { plays: number; supporters: number }> = new Map(), pulses: Map<string, number> = new Map()): FeedSong[] {
   const taken = new Map<string, number>();
   const out: FeedSong[] = [];
   for (const r of [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
@@ -214,19 +222,21 @@ export function toFeed(rows: Row[], paused: Set<string>, coins: Map<string, stri
       coin: coins.get(r.id) ?? null,
       plays: counts.get(r.id)?.plays ?? 0,
       supporters: counts.get(r.id)?.supporters ?? 0,
+      pulses: pulses.get(r.id) ?? 0,
     });
   }
   return out;
 }
 
 async function loadFeed(): Promise<FeedSong[] | null> {
-  const [rows, paused, pageOnly, coins, counts] = await Promise.all([
+  const [rows, paused, pageOnly, coins, counts, pulses] = await Promise.all([
     rest<Row>("songs?select=id,title,artist_name,artist_id,audio_url,cover_art_url,created_at&is_published=eq.true&limit=2000"),
     rest<{ artist_id: string }>("paused_artists?select=artist_id"),
     // Page-only artists (IMan, 11 Dec 2026): their music stays on their own page.
     rest<{ artist_id: string }>("page_only_artists?select=artist_id"),
     rest<{ ref_id: string; token_address: string }>("chain_tokens?select=ref_id,token_address&kind=eq.song&status=eq.live"),
     rest<{ song_id: string; play_count: number; like_count: number }>("rpc/get_song_popularity"),
+    rest<{ song_id: string; pulse_count: number }>("rpc/get_pulse_counts"),
   ]);
   if (!rows) return null;
   return toFeed(
@@ -234,6 +244,7 @@ async function loadFeed(): Promise<FeedSong[] | null> {
     new Set([...(paused ?? []), ...(pageOnly ?? [])].map((p) => p.artist_id)),
     new Map((coins ?? []).map((c) => [c.ref_id, c.token_address])),
     new Map((counts ?? []).map((c) => [c.song_id, { plays: c.play_count, supporters: c.like_count }])),
+    new Map((pulses ?? []).map((p) => [p.song_id, p.pulse_count])),
   );
 }
 

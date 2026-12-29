@@ -1,3 +1,4 @@
+import { PulseInfo } from '@/components/PulseInfo';
 import { artistPath } from '@/lib/slugRoutes';
 import { NewBadge } from '@/components/NewBadge';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -306,12 +307,9 @@ export const SongCard = memo(function SongCard({ song, index = 0, variant = 'def
               <span title={`${exactCount(totalLikes)} likes`}>{compactCount(totalLikes)} likes</span>
             </span>
             {totalPulses > 0 && (
-              <span
-                className="text-[10px] sm:text-xs text-primary tabular-nums hidden xs:block"
-                title={`${exactCount(totalPulses)} pulses`}
-              >
+              <PulseInfo className="text-[10px] sm:text-xs text-primary tabular-nums hidden xs:block">
                 ❤️‍🔥 {compactCount(totalPulses)}
-              </span>
+              </PulseInfo>
             )}
             {/* On a phone a track row is a name and one menu. Three icons
                 beside every title left no room for the title, so songs read
@@ -514,9 +512,9 @@ export const SongCard = memo(function SongCard({ song, index = 0, variant = 'def
             {totalPulses > 0 && (
               <>
                 <span className="w-1 h-1 rounded-full bg-muted-foreground/50" />
-                <span className="tabular-nums text-primary" title={`${exactCount(totalPulses)} pulses`}>
+                <PulseInfo className="tabular-nums text-primary">
                   ❤️‍🔥 {compactCount(totalPulses)}
-                </span>
+                </PulseInfo>
               </>
             )}
           </div>
@@ -644,9 +642,9 @@ export const SongCard = memo(function SongCard({ song, index = 0, variant = 'def
           </span>
           <div className="flex shrink-0 items-center gap-1">
             {totalPulses > 0 && (
-              <span className="text-xs text-primary tabular-nums mr-1" title={`${exactCount(totalPulses)} pulses`}>
+              <PulseInfo className="text-xs text-primary tabular-nums mr-1">
                 ❤️‍🔥 {compactCount(totalPulses)}
-              </span>
+              </PulseInfo>
             )}
             <ShareSongButton 
               songId={song.id} 

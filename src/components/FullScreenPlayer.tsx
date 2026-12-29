@@ -1,8 +1,8 @@
+import { onPulse } from '@/lib/pulseWire';
 import { artistPath } from '@/lib/slugRoutes';
 import { memo, useEffect, useState, useRef, useCallback } from 'react';
 import { ArtistName } from '@/components/ArtistName';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Heart, ListMusic, Shuffle, Repeat, Repeat1, GripVertical, Moon } from 'lucide-react';
 import {
@@ -334,11 +334,9 @@ export const FullScreenPlayer = memo(function FullScreenPlayer({ isOpen, onClose
   // Subscribe to incoming pulses from other users and show ripple animations
   useEffect(() => {
     if (!isOpen || !currentSong) return;
-    const channel = supabase
-      .channel('pulse-global')
-      .on('broadcast', { event: 'pulse' }, (msg) => {
-        const { songId: pulseSongId } = (msg.payload ?? {}) as { songId?: string };
-        if (!pulseSongId || pulseSongId !== currentSong.id) return;
+    const currentId = String(currentSong.id);
+    return onPulse((pulse) => {
+        if (pulse.mine || pulse.songId !== currentId) return;
         const id = pulseIdRef.current++;
         const x = Math.random() * (typeof window !== 'undefined' ? window.innerWidth : 400);
         const y = Math.random() * (typeof window !== 'undefined' ? window.innerHeight * 0.6 : 300);
@@ -346,9 +344,7 @@ export const FullScreenPlayer = memo(function FullScreenPlayer({ isOpen, onClose
         window.setTimeout(() => {
           setPulseRipples(prev => prev.filter(r => r.id !== id));
         }, 600);
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    });
   }, [isOpen, currentSong]);
 
   if (!currentSong) return null;

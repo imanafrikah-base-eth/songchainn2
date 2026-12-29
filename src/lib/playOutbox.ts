@@ -10,7 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
  */
 export interface PlayRow {
   id: string;
-  event_type: 'play';
+  event_type: 'play' | 'pulse';
   song_id: string;
   user_id: string | null;
   source: string | null;
@@ -18,6 +18,8 @@ export interface PlayRow {
   country?: string | null;
   /** The shared play in the Room or a battle. See listenGroup.ts. */
   group_key?: string | null;
+  /** Where in the song a pulse was thrown. */
+  position_seconds?: number | null;
 }
 
 const OUTBOX_KEY = 'songchainn_play_outbox_v1';
@@ -90,8 +92,16 @@ function send(row: PlayRow): Promise<Outcome> {
 }
 
 /** Keep a play and send it. True once the server has it; false means it is waiting to go again. */
-export function recordPlay(play: Omit<PlayRow, 'id' | 'event_type'>): Promise<boolean> {
-  const row: PlayRow = { ...play, id: newId(), event_type: 'play' };
+export function recordPlay(play: Omit<PlayRow, 'id' | 'event_type' | 'position_seconds'>): Promise<boolean> {
+  return keepAndSend({ ...play, id: newId(), event_type: 'play' });
+}
+
+/** The same promise for a pulse: kept until the server has counted it. */
+export function recordPulse(pulse: Pick<PlayRow, 'song_id' | 'user_id' | 'position_seconds'>): Promise<boolean> {
+  return keepAndSend({ ...pulse, id: newId(), event_type: 'pulse', source: null });
+}
+
+function keepAndSend(row: PlayRow): Promise<boolean> {
   write([...read(), row]);
   return send(row).then((outcome) => outcome === 'landed');
 }

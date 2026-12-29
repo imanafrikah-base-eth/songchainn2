@@ -6,23 +6,9 @@ import { broadcastCountDelta, playsMoved } from '@/hooks/usePopularity';
 import { geoSync, prefetchGeo } from '@/lib/geo';
 import { playSourceNow } from '@/lib/playSource';
 import { listenGroupNow } from '@/lib/listenGroup';
-import { adoptOldOfflinePlays, flushPlays, recordPlay } from '@/lib/playOutbox';
+import { adoptOldOfflinePlays, flushPlays, recordPlay, recordPulse } from '@/lib/playOutbox';
+import { throwPulse } from '@/lib/pulseWire';
 import { useSafePlayerState, useSafePlayerTime } from '@/context/PlayerContext';
-import type { RealtimeChannel } from '@supabase/supabase-js';
-
-// Subscribed broadcast channels keyed by channel name — reused across sendPulse calls.
-// A channel must be subscribed before .send() works; creating a new one every call
-// means nothing is ever actually broadcast.
-const pulseChannels = new Map<string, RealtimeChannel>();
-
-function getPulseChannel(channelName: string): RealtimeChannel {
-  const existing = pulseChannels.get(channelName);
-  if (existing) return existing;
-  const ch = supabase.channel(channelName, { config: { broadcast: { self: false } } });
-  ch.subscribe();
-  pulseChannels.set(channelName, ch);
-  return ch;
-}
 
 interface EngagementContextType {
   engagementPoints: number;
@@ -284,31 +270,12 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
     if (now - lastPulseAtRef.current < PULSE_DEDUPE_WINDOW_MS) return;
     lastPulseAtRef.current = now;
 
-    const anonymousUserId = ensureAnonymousId();
-    const payload = {
-      songId,
-      timestamp: new Date(now).toISOString(),
-      anonymousUserId,
-      roomId: options?.roomName || null,
-    };
-
-    window.dispatchEvent(new CustomEvent('songchainn:pulse', {
-      detail: {
-        songId,
-        userId: user?.id ?? null,
-        source: 'local',
-        timestamp: payload.timestamp,
-      },
-    }));
-
-    // Broadcast to other online users via Supabase Realtime.
-    // Channel must be subscribed before .send() — getPulseChannel handles that.
-    const channelName = `pulse-${payload.roomId || 'global'}`;
-    void getPulseChannel(channelName).send({
-      type: 'broadcast',
-      event: 'pulse',
-      payload: { songId, userId: user?.id ?? null, timestamp: payload.timestamp },
-    });
+    const positionSeconds =
+      typeof options?.positionSeconds === 'number' && Number.isFinite(options.positionSeconds) && options.positionSeconds >= 0
+        ? options.positionSeconds
+        : null;
+    // The wave on this screen and on every other open one.
+    throwPulse({ songId: String(songId), userId: user?.id ?? null, positionSeconds });
 
     // Optimistic update: increment pulse count immediately
     queryClient.setQueryData(['pulse-counts'], (old: any[] | undefined) => {
@@ -324,27 +291,11 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
       return [...old, { song_id: songId, pulse_count: 1 }];
     });
 
-    (async () => {
-      try {
-        // A DB trigger on song_analytics (create_song_pulse_social_post) creates
-        // the matching feed post server-side, with its own 4h-per-song cooldown.
-        const positionSeconds =
-          typeof options?.positionSeconds === 'number' && Number.isFinite(options.positionSeconds) && options.positionSeconds >= 0
-            ? options.positionSeconds
-            : null;
-        await supabase.from('song_analytics').insert({
-          event_type: 'pulse',
-          song_id: songId,
-          user_id: user?.id ?? null,
-          position_seconds: positionSeconds,
-        } as any);
-        queryClient.invalidateQueries({ queryKey: ['pulse-counts'] });
-      } catch {
-        if (import.meta.env.DEV) {
-          console.error('Failed to record pulse event');
-        }
-      }
-    })();
+    // A DB trigger on song_analytics (create_song_pulse_social_post) creates the
+    // matching feed post server-side, with its own 4h-per-song cooldown.
+    void recordPulse({ song_id: String(songId), user_id: user?.id ?? null, position_seconds: positionSeconds }).then((counted) => {
+      if (counted) queryClient.invalidateQueries({ queryKey: ['pulse-counts'] });
+    });
   }, [user, queryClient]);
 
   const toggleLike = useCallback(async (songId: string) => {

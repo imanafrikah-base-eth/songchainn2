@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { usePlayerActions } from '@/context/PlayerContext';
 import { usePublishedCatalog } from '@/hooks/usePublishedCatalog';
 import { SONGS, type Song } from '@/data/musicData';
+import { onPulse } from '@/lib/pulseWire';
 import { songPath } from '@/lib/slugRoutes';
 
 /**
@@ -36,7 +37,6 @@ interface PulseRow {
   song_id?: string | null;
   user_id?: string | null;
   position_seconds?: number | null;
-  event_type?: string | null;
 }
 
 interface Pulsed {
@@ -87,27 +87,18 @@ export function PulseAlert() {
   }, []);
 
   useEffect(() => {
-    const channel = supabase
-      .channel('pulse-alerts')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'song_analytics' },
-        (payload) => {
-          const row = (payload as { new?: PulseRow })?.new;
-          if (!row || row.event_type !== 'pulse') return;
-          // Your own pulse is not news to you.
-          if (row.user_id && user?.id && row.user_id === user.id) return;
-          show(row);
-        },
-      )
-      .subscribe();
+    const stop = onPulse((pulse) => {
+      // Your own pulse is not news to you.
+      if (pulse.mine || (pulse.userId && user?.id && pulse.userId === user.id)) return;
+      show({ song_id: pulse.songId, user_id: pulse.userId, position_seconds: pulse.positionSeconds });
+    });
 
     return () => {
       if (hideTimerRef.current) {
         window.clearTimeout(hideTimerRef.current);
         hideTimerRef.current = null;
       }
-      void supabase.removeChannel(channel);
+      stop();
     };
   }, [show, user?.id]);
 

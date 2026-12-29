@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { WORLDS_ENABLED, WORLD_BUILDER_ENABLED } from "@/lib/features";
 import { lazyWithRecovery } from "@/lib/chunkRecovery";
@@ -25,7 +25,7 @@ import { RoomPresenceKeeper } from "@/components/RoomPresenceKeeper";
 import { RoomTimelineSync } from "@/components/RoomTimelineSync";
 import { RoomCues } from "@/components/RoomCues";
 import { GlobalAmbientLayer } from "@/components/GlobalAmbientLayer";
-import { PulseRipple } from "@/components/PulseRipple";
+import { PulseWave } from "@/components/PulseWave";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 const VibeAgent = lazyWithRecovery(() => import("@/components/VibeAgent").then(m => ({ default: m.VibeAgent })));
 // The play-triggered follow/next-track cards are gone; earning a Day One is the one moment that shows a card.
@@ -33,7 +33,6 @@ const DayOneMoment = lazyWithRecovery(() => import("@/components/dayones/DayOneM
 import { useUserPresence } from "@/hooks/useUserPresence";
 import { FarcasterProvider, useFarcasterContext } from "@/context/FarcasterContext";
 import { FacebookProvider } from "@/context/FacebookContext";
-import { supabase } from "@/integrations/supabase/client";
 // Lazy load pages for better initial load performance
 const Home = lazyWithRecovery(() => import("./pages/Home"));
 const Discover = lazyWithRecovery(() => import("./pages/Discover"));
@@ -139,56 +138,13 @@ function AppShell() {
   const startAtTop = useCallback(() => {
     if (navigationType !== 'POP' && !window.location.hash) window.scrollTo({ top: 0, behavior: 'instant' });
   }, [navigationType]);
-  const [isGlobalPulsing, setIsGlobalPulsing] = useState(false);
   const prefersReducedMotion = usePrefersReducedMotion();
-  const pulseTimeoutRef = useRef<number | null>(null);
-
-  const triggerGlobalPulse = useCallback((source: string, songId: string | null, senderId: string | null) => {
-    if (import.meta.env.DEV) {
-      console.log('pulse event received', { source, songId, senderId });
-    }
-    setIsGlobalPulsing(false);
-    window.requestAnimationFrame(() => {
-      setIsGlobalPulsing(true);
-      if (pulseTimeoutRef.current) {
-        window.clearTimeout(pulseTimeoutRef.current);
-      }
-      pulseTimeoutRef.current = window.setTimeout(() => {
-        setIsGlobalPulsing(false);
-        // As long as the heartbeat takes. A shorter timer cut the second beat off.
-      }, 1800);
-    });
-  }, []);
-
-  useEffect(() => {
-    const channel = supabase.channel('global-pulse-effects');
-    const onLocalPulse = (event: Event) => {
-      const detail = (event as CustomEvent<{ songId?: string; userId?: string | null }>).detail;
-      triggerGlobalPulse('local', detail?.songId ?? null, detail?.userId ?? null);
-    };
-
-    /* A stranger's pulse no longer shakes the page underneath somebody who is
-       reading, typing or uploading. It arrives as the alert they can tap
-       (PulseAlert), which is the thing worth noticing. The shake stays for the
-       pulse you sent yourself, as the answer to your own tap. */
-    window.addEventListener('songchainn:pulse', onLocalPulse as EventListener);
-    return () => {
-      window.removeEventListener('songchainn:pulse', onLocalPulse as EventListener);
-      if (pulseTimeoutRef.current) {
-        window.clearTimeout(pulseTimeoutRef.current);
-        pulseTimeoutRef.current = null;
-      }
-      void supabase.removeChannel(channel);
-    };
-  }, [triggerGlobalPulse, user?.id]);
 
 
   return (
     <>
       <div className={hideFloatingChrome || isFullScreenFeed ? '' : 'pb-chrome lg:pb-0'}>
-        <GlobalAmbientLayer isGlobalPulsing={isGlobalPulsing} prefersReducedMotion={prefersReducedMotion} />
-        {/* Your pulse: a heartbeat from where you tapped (replaced the cyan screen-edge glow, 10 Oct 2026). */}
-        <PulseRipple />
+        <GlobalAmbientLayer prefersReducedMotion={prefersReducedMotion} />
         <RedirectHandler />
         <Suspense fallback={<PageLoader />}>
           <AnimatePresence mode="wait" initial={false} onExitComplete={startAtTop}>
@@ -486,6 +442,8 @@ const App = () => (
             <Toaster />
             <Sonner />
             <AppContent />
+            {/* Outside every sign-in gate, so a pulse reaches every open screen. */}
+            <ErrorBoundary fallback={null}><PulseWave /></ErrorBoundary>
           </TooltipProvider>
         </FacebookProvider>
       </FarcasterProvider>
