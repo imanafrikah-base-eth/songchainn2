@@ -99,10 +99,11 @@ function RoomTimelineDriver({ currentSongId }: { currentSongId: string | null })
       // A crossfade into the next song begins a few seconds before it is due.
       // That listener is on time, not drifting.
       if (next && nextSong && currentSongIdRef.current === nextSong.id && next.startsAt - now < 4000) {
-        syncRoom({ song: nextSong, position: Math.max(0, (now - next.startsAt) / 1000), next: null, nextStartsAtMs: null });
+        syncRoom({ playId: next.id, song: nextSong, position: Math.max(0, (now - next.startsAt) / 1000), next: null, nextStartsAtMs: null });
         return;
       }
       syncRoom({
+        playId: current.id,
         song,
         position: Math.max(0, (now - current.startsAt) / 1000),
         next: nextSong,

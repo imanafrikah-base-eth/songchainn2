@@ -45,6 +45,23 @@ export const ROOM_TIMELINE_KEY = ['room-timeline'] as const;
 // Postgres sends microseconds; not every browser parses more than three digits.
 const parseTime = (value: unknown) => Date.parse(String(value).replace(/(\.\d{3})\d+/, '$1'));
 
+// The best reading of the server's clock so far. An answer that took long to arrive can be
+// out by up to half its trip, and trusting each one is what threw listeners back and
+// forth on a bad line. A reading only replaces a quicker one when the two cannot both be
+// true, which means this device's own clock was changed.
+let bestClock: { offsetMs: number; tripMs: number } | null = null;
+
+export function readClock(offsetMs: number, tripMs: number): number {
+  if (
+    !bestClock ||
+    tripMs <= bestClock.tripMs ||
+    Math.abs(offsetMs - bestClock.offsetMs) > (tripMs + bestClock.tripMs) / 2 + 250
+  ) {
+    bestClock = { offsetMs, tripMs };
+  }
+  return bestClock.offsetMs;
+}
+
 export async function fetchRoomTimeline(): Promise<RoomTimeline> {
   const sentAt = Date.now();
   const { data, error } = await supabase.rpc('room_now' as never);
@@ -53,7 +70,9 @@ export async function fetchRoomTimeline(): Promise<RoomTimeline> {
   const raw = (data ?? {}) as { now?: string; entries?: Array<Record<string, unknown>>; waiting?: Array<Record<string, unknown>> };
   const serverNow = parseTime(raw.now);
   return {
-    offsetMs: Number.isFinite(serverNow) ? serverNow - (sentAt + receivedAt) / 2 : 0,
+    offsetMs: Number.isFinite(serverNow)
+      ? readClock(serverNow - (sentAt + receivedAt) / 2, receivedAt - sentAt)
+      : bestClock?.offsetMs ?? 0,
     entries: (raw.entries ?? []).map((e) => ({
       id: Number(e.id),
       songId: String(e.song_id),
