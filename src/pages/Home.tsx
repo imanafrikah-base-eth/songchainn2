@@ -11,7 +11,7 @@ import { ScrollRail } from '@/components/ScrollRail';
 import { NowPlayingBars } from '@/components/NowPlayingBars';
 import { useRankedArtists, useRecentlyLikedSongs, useTodayHotSongs, useWeeklyTopSongs } from '@/hooks/usePopularity';
 import { usePublishedCatalog } from '@/hooks/usePublishedCatalog';
-import { catalogEarnedPlacement, indexSongs } from '@/lib/placement';
+import { indexSongs } from '@/lib/placement';
 import { useAuth } from '@/context/AuthContext';
 import { useRoomOnlineCount } from '@/hooks/useRoomOnlineCount';
 import { usePlayerActions, useSafePlayerState } from '@/context/PlayerContext';
@@ -191,15 +191,15 @@ function getPlaylistGradient(playlist: { id: string; name: string; mood?: string
 
 export default function Home() {
   const { rankedArtists: allRankedArtists } = useRankedArtists();
-  const { songOnFront, songOnChart, catalogOnFront, artistOnFront } = useFrontStore();
+  const { songOnFront, catalogOnFront, artistOnFront } = useFrontStore();
   // The front of Home is the front store: only artists who rep the place.
   const rankedArtists = useMemo(
     () => allRankedArtists.filter((a) => artistOnFront(a.id)),
     [allRankedArtists, artistOnFront],
   );
   const { audienceProfile, refreshProfile, user } = useAuth();
-  const { data: todayHotSongs = [], isPlaceholderData: hotStillComing } = useTodayHotSongs(10, songOnChart);
-  const { data: weeklyTopSongs, isLoading: weeklyLoading, isError: weeklyFailed } = useWeeklyTopSongs(10, songOnChart);
+  const { data: todayHotSongs = [], isPlaceholderData: hotStillComing } = useTodayHotSongs(10, songOnFront);
+  const { data: weeklyTopSongs, isLoading: weeklyLoading, isError: weeklyFailed } = useWeeklyTopSongs(10, songOnFront);
   const { playlists, createPlaylist, addSongsToPlaylist, likedArtists } = useAudienceInteractions();
   const { toast } = useToast();
   const { createPost } = useSocial();
@@ -246,12 +246,12 @@ export default function Home() {
     }
     return scores;
   }, [todayHotSongs, catalogBySongId]);
-  // Featured is a push, not a shelf, so only catalogs that earned placement
-  // reach it. Everything else still sits in New Releases and All Catalogs.
+  // Featured is a push, not a shelf, so only front store artists'
+  // catalogs reach it. Everything else still sits in New Releases and All Catalogs.
   const featuredCatalogs = useMemo(
     () =>
       catalogs
-        .filter((catalog) => catalogEarnedPlacement(catalog, songById) && catalogOnFront(catalog, songById))
+        .filter((catalog) => catalogOnFront(catalog, songById))
         .sort((a, b) => {
           const scoreDelta = (hotScoreByCatalog.get(b.id) || 0) - (hotScoreByCatalog.get(a.id) || 0);
           if (scoreDelta !== 0) return scoreDelta;

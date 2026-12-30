@@ -14,6 +14,7 @@ import { GENRES } from '@/data/musicData';
 import { Navigation } from '@/components/Navigation';
 import { ConsentNotice } from '@/components/ConsentNotice';
 import { AdultOnly } from '@/components/AdultOnly';
+import { useVerifiedArtists } from '@/hooks/useVerifiedArtists';
 import { useCompliance } from '@/hooks/useCompliance';
 import { MediaManager } from '@/components/gallery/MediaManager';
 import { AudioPlayer } from '@/components/AudioPlayer';
@@ -1322,7 +1323,10 @@ function ReleaseCard({ release, siblings, hasWallet, artistId }: { release: Arti
   const queryClient = useQueryClient();
   const { deleteRelease, reaudition } = useReleaseActions();
   const coin = useSongCoin(release.id);
-  const a = release.audition;
+  // A verified artist's live record carries no rung and no list of things to
+  // tighten. One the file check held back still says why.
+  const { isVerifiedArtist } = useVerifiedArtists();
+  const a = release.status === 'published' && isVerifiedArtist(artistId) ? null : release.audition;
   const tier = a?.tier;
   const hasNote = !!(a && (a.hikulu || a.nakulu || a.failures?.length || a.shortfalls?.length || a.plain));
   const { data: songTokens } = useSongTokens();

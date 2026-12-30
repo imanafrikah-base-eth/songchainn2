@@ -166,13 +166,13 @@ export default function Auth() {
   const { rankedArtists: allRankedArtists } = useRankedArtists();
   // The landing is the front store: only artists who rep the place, and only
   // their records. Everyone else is one search away, never on this page.
-  const { songOnFront, songOnChart, artistOnFront } = useFrontStore();
+  const { songOnFront, artistOnFront } = useFrontStore();
   const rankedArtists = useMemo(
     () => allRankedArtists.filter((a) => artistOnFront(a.id)),
     [allRankedArtists, artistOnFront],
   );
   const { data: popularityData = [] } = useSongPopularity();
-  const { data: hotTodaySongs = [], isPlaceholderData: hotStillComing } = useTodayHotSongs(10, songOnChart);
+  const { data: hotTodaySongs = [], isPlaceholderData: hotStillComing } = useTodayHotSongs(10, songOnFront);
   const { data: songCoins = [] } = useSongCoins();
 
   const dailyMixSong = useMemo<Song>(() => ({

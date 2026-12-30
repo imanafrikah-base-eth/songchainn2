@@ -94,10 +94,10 @@ export type FeedArtist = {
 };
 
 /** Who the home page's charts show, the same rule as src/lib/placement.ts: a founding song (no
- *  audition tier) always, an uploaded one when it is not 'raw' and its artist is verified. */
+ *  audition tier) always, an uploaded one when its artist is verified, whatever its tier. */
 export function onFrontChart(song: { tier: string | null; artist_id: string | null } | undefined, verified: Set<string>): boolean {
   if (!song?.tier || !["master", "release", "raw"].includes(song.tier)) return true;
-  return song.tier !== "raw" && !!song.artist_id && verified.has(song.artist_id);
+  return !!song.artist_id && verified.has(song.artist_id);
 }
 
 /** Today's top 10, and what just happened. Never who did it. */

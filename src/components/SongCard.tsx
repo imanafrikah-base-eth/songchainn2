@@ -17,7 +17,7 @@ import { ShareSongButton } from './ShareSongButton';
 import { SongMenu } from './song/SongMenu';
 import { OwnershipBadge } from './OwnershipBadge';
 import { OnchainVerifiedBadge } from './OnchainVerifiedBadge';
-import { earnedPlacement } from '@/lib/placement';
+import { useFrontStore } from '@/hooks/useFrontStore';
 import { UnlockSongModal } from './UnlockSongModal';
 import { useAuth } from '@/context/AuthContext';
 import { useOfflineAudio } from '@/hooks/useOfflineAudio';
@@ -80,9 +80,9 @@ export const SongCard = memo(function SongCard({ song, index = 0, variant = 'def
     coinAddress,
   } = useSongOwnership(song.id);
 
-  // The badge is a claim, not a fact about the wallet: it says this record is
-  // finished. A raw-tier track keeps its coin and loses the badge.
-  const showOnchainBadge = Boolean(coinAddress) && earnedPlacement(song);
+  // The badge is us vouching for the record, so it goes to front store artists.
+  const { songOnFront } = useFrontStore();
+  const showOnchainBadge = Boolean(coinAddress) && songOnFront(song);
   
   const [showUnlockModal, setShowUnlockModal] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string | undefined>(user?.user_metadata?.wallet_address);

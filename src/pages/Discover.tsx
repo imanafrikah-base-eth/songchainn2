@@ -8,7 +8,7 @@ import { CATALOGS, SONGS, GENRES, Genre, type Catalog, buildCatalogs } from '@/d
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTodayHotSongs } from '@/hooks/usePopularity';
 import { usePublishedCatalog } from '@/hooks/usePublishedCatalog';
-import { catalogEarnedPlacement, indexSongs } from '@/lib/placement';
+import { indexSongs } from '@/lib/placement';
 import { useFrontStore } from '@/hooks/useFrontStore';
 import { CatalogCard } from '@/components/CatalogCard';
 import { CatalogGrid } from '@/components/CatalogGrid';
@@ -89,8 +89,8 @@ export default function Discover() {
   const [sortMode, setSortMode] = useState<'trending' | 'newest'>('trending');
   const [showFilters, setShowFilters] = useState(true);
   const { user } = useAuth();
-  const { catalogOnFront, songOnChart } = useFrontStore();
-  const { data: todayHotSongs = [] } = useTodayHotSongs(5, songOnChart);
+  const { catalogOnFront, songOnFront } = useFrontStore();
+  const { data: todayHotSongs = [] } = useTodayHotSongs(5, songOnFront);
   const playerState = useSafePlayerState();
   const { playQueue } = usePlayerActions();
   const { data: likedSongIds = [] } = useUserLikes();
@@ -173,12 +173,10 @@ export default function Discover() {
     return scores;
   }, [todayHotSongs, catalogBySongId]);
 
-  // Featured is a push, not a shelf: only catalogs that earned placement reach
+  // Featured is a push, not a shelf: only front store artists' catalogs reach
   // it. New Releases below still carries every release, on any rung.
   const recommendedCatalogs = useMemo(() => {
-    const placeable = catalogs.filter(
-      (catalog) => catalogEarnedPlacement(catalog, songById) && catalogOnFront(catalog, songById),
-    );
+    const placeable = catalogs.filter((catalog) => catalogOnFront(catalog, songById));
 
     if (preferredGenres.length === 0) {
       return [...placeable]

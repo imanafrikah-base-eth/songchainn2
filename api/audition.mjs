@@ -9,8 +9,8 @@
 //   published -> to New Releases the same minute, on one of three rungs.
 //                'master' meets the full standard, 'release' is clean
 //                delivery, 'raw' is out and playable but not yet tight. The
-//                rung decides eligibility for featured placement, editorial
-//                and coining. It never decides whether the record exists.
+//                rung never decides placement: the verified mark does, and a
+//                verified artist's record is never put on the 'raw' rung.
 //                Nobody approves it. The founder is not in the loop.
 //   workshop  -> only when the file is measurably BROKEN: audible clipping, a
 //                low bitrate rip, mono cancellation, DC offset, a snippet.
@@ -128,10 +128,22 @@ export default async function handler(req, res) {
 
   const verdict = judge(metrics);
 
+  // A verified artist's record that plays is simply out: no rung below release
+  // and no list of things to tighten (IMan, 30 Dec 2026). A broken file still
+  // goes to their workshop, with the reason.
+  const { data: verifiedRow } = await db
+    .from('artist_accounts').select('user_id').eq('user_id', song.owner_id).eq('is_verified', true).limit(1).maybeSingle();
+  const trusted = Boolean(verifiedRow) && verdict.passed;
+  if (trusted) {
+    if (verdict.tier === 'raw') verdict.tier = 'release';
+    verdict.advisories = [];
+    verdict.shortfalls = [];
+  }
+
   /* --------------------------------------- the judges put it in words --- */
 
   let note = null;
-  try {
+  if (!trusted) try {
     const judgeRes = await fetch(`${url}/functions/v1/hikulu-judge`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${serviceKey}` },
@@ -152,8 +164,8 @@ export default async function handler(req, res) {
     ok: true,
     passed: verdict.passed,
     // Which rung the record landed on: master | release | raw. Placement reads
-    // this. A 'raw' track is still published and still playable, it just does
-    // not get pushed into hero slots, editorial or coining until it is fixed.
+    // this only to tell an upload from a founding song; the verified mark decides
+    // the front store.
     tier: verdict.tier,
     tierLabel: TIER_LABEL[verdict.tier],
     at: new Date().toISOString(),

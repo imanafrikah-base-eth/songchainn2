@@ -23,7 +23,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSongOwnership } from '@/hooks/useSongOwnership';
 import { OwnershipBadge } from '@/components/OwnershipBadge';
 import { OnchainVerifiedBadge } from '@/components/OnchainVerifiedBadge';
-import { earnedPlacement } from '@/lib/placement';
+import { useFrontStore } from '@/hooks/useFrontStore';
 import { UnlockSongModal } from '@/components/UnlockSongModal';
 import { BackSongButton } from '@/components/song/BackSongButton';
 import { ShareSongButton } from '@/components/ShareSongButton';
@@ -48,6 +48,7 @@ interface FullScreenPlayerProps {
 export const FullScreenPlayer = memo(function FullScreenPlayer({ isOpen, onClose }: FullScreenPlayerProps) {
   const { currentSong, isPlaying, queue, isRoomMode } = usePlayerState();
   const { currentTime, duration } = usePlayerTime();
+  const { songOnFront } = useFrontStore();
   const { togglePlay, seekTo, setVolume, playNext, playPrevious, pause, volume, repeatMode, setRepeatMode, shuffleMode, toggleShuffle, jumpToIndex, removeFromQueue, reorderQueue } = usePlayerActions();
   const prefersReducedMotion = usePrefersReducedMotion();
   // The full player owns the whole screen; floating notes (Mo$ha's hello) wait.
@@ -509,7 +510,7 @@ export const FullScreenPlayer = memo(function FullScreenPlayer({ isOpen, onClose
                     )}
                   </div>
                 )}
-                {coinAddress && currentSong && earnedPlacement(currentSong) && (
+                {coinAddress && currentSong && songOnFront(currentSong) && (
                   <div className="mt-2 flex items-center justify-center">
                     <OnchainVerifiedBadge coinAddress={coinAddress} size="md" />
                   </div>

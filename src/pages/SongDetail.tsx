@@ -21,7 +21,7 @@ import { SongInfoSections } from '@/components/song/SongInfoSections';
 import { SongActivity } from '@/components/song/SongActivity';
 import { BackSongButton } from '@/components/song/BackSongButton';
 import { AddToPlaylistDialog } from '@/components/song/AddToPlaylistDialog';
-import { earnedPlacement } from '@/lib/placement';
+import { useFrontStore } from '@/hooks/useFrontStore';
 import { useSongDetails } from '@/lib/songDetails';
 import { toast } from '@/hooks/use-toast';
 import { useMemo, useEffect, useCallback, useState } from 'react';
@@ -50,6 +50,7 @@ export default function SongDetail({ songIdOverride }: { songIdOverride?: string
   const isCurrentSong = currentSong?.id === song?.id;
   const liked = song ? isLiked(song.id) : false;
   const { coinAddress } = useSongOwnership(song?.id ?? '');
+  const { songOnFront } = useFrontStore();
   // The record's facts (the explicit flag among them) come from song_details.
   const { data: songDetails } = useSongDetails(song?.id ?? '');
   const isExplicit = Boolean(songDetails?.explicit);
@@ -295,7 +296,7 @@ export default function SongDetail({ songIdOverride }: { songIdOverride?: string
               </Link>
               )}
 
-              {coinAddress && earnedPlacement(song) && (
+              {coinAddress && songOnFront(song) && (
                 <div className="mb-6">
                   <OnchainVerifiedBadge coinAddress={coinAddress} size="md" />
                 </div>

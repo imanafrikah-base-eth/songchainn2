@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import type { Catalog, Song } from '@/data/musicData';
 import { useVerifiedArtists } from '@/hooks/useVerifiedArtists';
-import { catalogOnFrontStore, earnedPlacement, onFrontStore } from '@/lib/placement';
+import { catalogOnFrontStore, onFrontStore } from '@/lib/placement';
 
 /**
  * The front store rule from @/lib/placement, bound to who is verified right
@@ -12,11 +12,6 @@ export function useFrontStore() {
   const { isVerifiedArtist } = useVerifiedArtists();
   const songOnFront = useCallback(
     (song: Pick<Song, 'qualityTier' | 'artistId'>) => onFrontStore(song, isVerifiedArtist),
-    [isVerifiedArtist],
-  );
-  /** Who the charts show, on every page alike: finished songs by front store artists. */
-  const songOnChart = useCallback(
-    (song: Pick<Song, 'qualityTier' | 'artistId'>) => earnedPlacement(song) && onFrontStore(song, isVerifiedArtist),
     [isVerifiedArtist],
   );
   const catalogOnFront = useCallback(
@@ -30,5 +25,5 @@ export function useFrontStore() {
     (artistId: string) => !artistId.startsWith('u-') || isVerifiedArtist(artistId),
     [isVerifiedArtist],
   );
-  return { songOnFront, songOnChart, catalogOnFront, artistOnFront, isVerifiedArtist };
+  return { songOnFront, catalogOnFront, artistOnFront, isVerifiedArtist };
 }
