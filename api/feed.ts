@@ -228,17 +228,30 @@ export function toFeed(rows: Row[], paused: Set<string>, coins: Map<string, stri
   return out;
 }
 
-async function loadFeed(): Promise<FeedSong[] | null> {
-  const [rows, paused, pageOnly, coins, counts, pulses] = await Promise.all([
+// The last counts really read, kept while this instance lives. A failed read used to go out as
+// 0 streams for every song (seen on Sparkz, 30 Dec 2026).
+type PlayCount = { song_id: string; play_count: number; like_count: number };
+type PulseCount = { song_id: string; pulse_count: number };
+let lastCounts: PlayCount[] | null = null;
+let lastPulses: PulseCount[] | null = null;
+
+/** Every published song. When the counts cannot be read it uses the last real ones, and with none
+ *  it answers null, never zeros. The embed player shows no counts, so it does not need them. */
+async function loadFeed(needCounts = true): Promise<FeedSong[] | null> {
+  const [rows, paused, pageOnly, coins, newCounts, newPulses] = await Promise.all([
     rest<Row>("songs?select=id,title,artist_name,artist_id,audio_url,cover_art_url,created_at&is_published=eq.true&limit=2000"),
     rest<{ artist_id: string }>("paused_artists?select=artist_id"),
     // Page-only artists (IMan, 11 Dec 2026): their music stays on their own page.
     rest<{ artist_id: string }>("page_only_artists?select=artist_id"),
     rest<{ ref_id: string; token_address: string }>("chain_tokens?select=ref_id,token_address&kind=eq.song&status=eq.live"),
-    rest<{ song_id: string; play_count: number; like_count: number }>("rpc/get_song_popularity"),
-    rest<{ song_id: string; pulse_count: number }>("rpc/get_pulse_counts"),
+    rest<PlayCount>("rpc/get_song_popularity"),
+    rest<PulseCount>("rpc/get_pulse_counts"),
   ]);
-  if (!rows) return null;
+  if (newCounts?.length) lastCounts = newCounts;
+  if (newPulses) lastPulses = newPulses;
+  const counts = lastCounts;
+  const pulses = lastPulses;
+  if (!rows || (needCounts && (!counts || !pulses))) return null;
   return toFeed(
     rows,
     new Set([...(paused ?? []), ...(pageOnly ?? [])].map((p) => p.artist_id)),
@@ -392,7 +405,7 @@ export default async function handler(req: any, res: any) {
     return;
   }
 
-  const [feed, artists] = await Promise.all([loadFeed(), artist && mode === "feed" ? loadArtists() : null]);
+  const [feed, artists] = await Promise.all([loadFeed(mode !== "embed"), artist && mode === "feed" ? loadArtists() : null]);
   if (!feed) {
     res.statusCode = 503;
     res.setHeader("Content-Type", "application/json");
