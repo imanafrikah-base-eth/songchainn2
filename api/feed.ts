@@ -134,7 +134,7 @@ async function loadSignal() {
     const from = m.note === "sparkz" ? " on Sparkz" : "";
     const text = m.kind === "pulse" ? `${name} was pulsed${m.note ? ` at ${m.note}` : ""}`
       : m.kind === "release" ? `${song?.artist ?? ""} released ${name}` : `New support for ${name}${from}`;
-    return [{ kind: m.kind, at: m.at, text, url: song?.song_url ?? artist?.page_url ?? SITE, artist_slug: artist?.slug ?? song?.artist_slug ?? null, hearth_slug: artist?.hearth_slug ?? null }];
+    return [{ kind: m.kind, at: m.at, text, url: song?.page_url ?? artist?.page_url ?? SITE, artist_slug: artist?.slug ?? song?.artist_slug ?? null, hearth_slug: artist?.hearth_slug ?? null }];
   });
   return {
     source: "SONGCHAINN",
