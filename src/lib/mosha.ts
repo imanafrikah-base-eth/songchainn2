@@ -81,7 +81,7 @@ export async function askMoshaFull(
           ? {
               type: 'do',
               op: raw.op,
-              ...(typeof raw.arg === 'string' && raw.arg.trim() ? { arg: raw.arg.trim().slice(0, 160) } : {}),
+              ...(typeof raw.arg === 'string' && raw.arg.trim() ? { arg: raw.arg.trim().slice(0, raw.op === 'set_bio' ? 1000 : raw.op === 'set_profile_photo' ? 400 : 160) } : {}),
             }
         : raw?.type === 'go' && typeof raw.path === 'string' && raw.path.startsWith('/')
           ? raw

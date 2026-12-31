@@ -5,6 +5,10 @@ import { broadcastCountDelta } from '@/hooks/usePopularity';
 import { announceFollow } from '@/lib/followSync';
 import { songPath } from '@/lib/slugRoutes';
 import { requestOnchain } from '@/lib/songDetails';
+import { ATTACH_BUCKET } from '@/lib/moshaAttachments';
+import { uploadPublicImage } from '@/lib/storage';
+import { CENTRE_CROP, cropImage } from '@/lib/cropImage';
+import { announceProfileChanged } from '@/lib/profileChanged';
 import { ONE_COIN, readArtistCoin, requestArtistCoin } from '@/hooks/usePayoutWallet';
 
 /**
@@ -37,6 +41,8 @@ export const MOSHA_DO_OPS = [
   'manage_my_career',
   'set_career_goal',
   'stop_managing_my_career',
+  'set_bio',
+  'set_profile_photo',
   'request_song_token',
   'request_artist_coin',
 ] as const;
@@ -108,6 +114,11 @@ async function sessionUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getUser();
   return data.user?.id ?? null;
 }
+
+/** The most a bio holds, the same as on the profile page. */
+const BIO_MAX = 500;
+/** Everywhere a changed bio or picture shows. */
+const PROFILE_KEYS = [['artist-public-profile'], ['artist-public-profiles']];
 
 const SIGN_IN: DoCheck = { nothing: 'Sign in first and I can do that for you.' };
 
@@ -938,6 +949,61 @@ const OPS: Record<MoshaDoOp, DoOp> = {
     },
     working: 'Sending your request',
     refresh: [['artist_releases']],
+  },
+
+  set_bio: {
+    check: async (_ctx, arg) => {
+      const uid = await sessionUserId();
+      if (!uid) return SIGN_IN;
+      const bio = (arg ?? '').trim();
+      if (!bio) return { nothing: 'Send me the bio you want and I will put it up.' };
+      if (bio.length > BIO_MAX) return { nothing: `That bio is ${bio.length} characters and a profile holds ${BIO_MAX}. Send me a shorter one and I will put it up.` };
+      const { data, error } = await supabase.from('audience_profiles').select('bio').eq('user_id', uid).maybeSingle();
+      if (error) throw error;
+      const now = (data?.bio ?? '').trim();
+      if (now === bio) return { nothing: 'That bio is already on your profile.' };
+      return { question: now ? 'Swap your bio for this one?' : 'Put this bio on your profile?', confirm: 'Put it up', note: bio };
+    },
+    run: async (_ctx, arg) => {
+      const uid = await sessionUserId();
+      if (!uid) throw new Error('Sign in first.');
+      const bio = (arg ?? '').trim();
+      if (!bio || bio.length > BIO_MAX) throw new Error('That bio does not fit. Send it to me again.');
+      const { data, error } = await supabase.from('audience_profiles').update({ bio }).eq('user_id', uid).select('bio');
+      // No row back means nothing was written, and that is never called done.
+      if (error || data?.[0]?.bio !== bio) throw new Error('Your bio did not save. Try again in a moment.');
+      announceProfileChanged();
+      return 'Done. Your bio is on your profile.';
+    },
+    working: 'Putting your bio up',
+    refresh: PROFILE_KEYS,
+  },
+
+  set_profile_photo: {
+    check: async (_ctx, arg) => {
+      const uid = await sessionUserId();
+      if (!uid) return SIGN_IN;
+      if (!arg?.startsWith(`${uid}/`)) return { nothing: 'Send me the picture here with the paperclip and I will put it up.' };
+      return {
+        question: 'Make this your profile picture?',
+        confirm: 'Use it',
+        note: `${arg.split('/').pop()}. It is cut square from the middle. To choose the part yourself, tap your picture on your profile.`,
+      };
+    },
+    run: async (_ctx, arg) => {
+      const uid = await sessionUserId();
+      if (!uid || !arg?.startsWith(`${uid}/`)) throw new Error('Send me the picture again and I will put it up.');
+      const { data: blob, error: readError } = await supabase.storage.from(ATTACH_BUCKET).download(arg);
+      if (readError || !blob) throw new Error('I could not open that picture. Send it to me again.');
+      const file = await cropImage(blob, CENTRE_CROP, { outputWidth: 1024, mime: 'image/webp', quality: 0.9, fileName: 'avatar.webp' });
+      const url = await uploadPublicImage({ bucket: 'avaters', userId: uid, file });
+      const { data, error } = await supabase.from('audience_profiles').update({ avatar_url: url }).eq('user_id', uid).select('avatar_url');
+      if (error || data?.[0]?.avatar_url !== url) throw new Error('Your picture did not save. Try again in a moment.');
+      announceProfileChanged();
+      return 'Done. That is your profile picture now.';
+    },
+    working: 'Putting your picture up',
+    refresh: PROFILE_KEYS,
   },
 
   request_artist_coin: {

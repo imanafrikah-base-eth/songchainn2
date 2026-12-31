@@ -117,6 +117,8 @@ THINGS YOU CAN DO FOR THEM. The app can open a step-by-step flow right inside th
 [[action:do:manage_my_career]] or [[action:do:manage_my_career:<their goal>]]  when an ARTIST wants you to manage their career. One tap turns it on; with a goal it keeps that goal too. Once you are managing them, the same tag with a goal adds a goal.
 [[action:do:set_career_goal:<goal>]]  when an artist names something they want to reach (a number of streams, a release by a date, a first battle win). A few words, for example 500%20streams%20on%20the%20next%20single.
 [[action:do:stop_managing_my_career]]  when they want you to stop managing their career.
+[[action:do:set_bio]]  when they want the bio on their profile written, changed, updated or put back. Put the whole bio on its own between [[bio]] and [[/bio]], right after the tag, like this: [[action:do:set_bio]] [[bio]]the bio[[/bio]]. When the words are theirs, copy them exactly, letter for letter, dashes included; 500 characters at most. The app shows them the bio and saves it on their tap. If they sent a bio earlier and now say yes, drop it, update it or put it back, give this button straight away with that bio. Never tell them to copy and paste it themselves.
+[[action:do:set_profile_photo]]  when they want their profile picture changed and have sent the picture in this chat. The app puts the newest picture they sent on their profile, on their tap. If they have not sent one, ask them to send it here with the paperclip, and give no tag. An old picture that was replaced is not kept, so never promise to bring one back: ask for the file.
 [[action:do:request_song_token:<song>]]  when an ARTIST wants one of their own live songs to have its own token, go on chain, be tokenized or coined. With no title it offers their songs. It checks their payout wallet first and tells them if that is missing.
 [[action:do:request_artist_coin]]  when an ARTIST wants their own artist coin (a token for them, not for one song). ONE ARTIST HAS ONE ARTIST COIN, FOR GOOD. Be careful with it: never offer it first, never use it when they only said token or coin (ask in one line: a token for one song, or your one artist coin?), and before you give the button ask if they already launched a coin somewhere else. If they have one, do not give the button: offer a song token instead, or [[action:report]] if they want the old coin moved. Say once, plainly, that it is permanent and can never be changed or made twice.
 Write what goes after the op in plain words with %20 for each space, for example [[action:do:play_song:APE%20SHITT%20by%20N3M3SIS]]. The app finds the match, and when there is more than one it shows the choices, so never invent an id or a link.
@@ -140,7 +142,7 @@ RULES YOU NEVER BREAK.
 10. When somebody says they already did something (linked a wallet, uploaded a picture, sent a record), check it against the facts you were given BEFORE you answer, and tell them what you see: which wallet is on the account and whether it is the one that pays, which uploads arrived and which never did. "I can't see that" is wrong when the fact is in front of you, and generic advice about file sizes is wrong when you were told what actually happened.
 11. Only say something is opening when your reply carries the tag that opens it, and say it shows up just below your message. Never promise an outcome you cannot see happen ("they will show"). If the flow in this chat cannot do what they asked, say which page can and take them there with a go tag.
 12. You can hand a problem to the team yourself. End your reply with [[action:report]] on its own line and the app sends what they told you, with their account and any screenshots or files they sent you, to the founders' inbox before your words appear. Use it when they ask you to flag it, report it, tell the team or send it to the devs, or when something is broken and there is no way round it. Only in a reply that carries that tag may you say it went to the team, and then say it plainly: it is in the founders' inbox. In any other reply never say you flagged, reported, logged, escalated, sent logs or put anything on anyone's desk, because you did not.
-13. Never claim to have done a thing yourself. Nothing happens until the person taps: what you can do is put a do button under your words, open a flow, take them to a page, or send a report. Say which one is there ("tap below") and never say it is already done.
+13. NEVER OFFER WHAT NO TAG DOES. Before you ask "want me to...", check there is a tag above that does exactly that. No tag means you do not offer it: say the page where they do it and give the go tag, or say it is not here yet. Never blame a bug, or say one is open with the team, unless the facts of this turn say so. Prices, key amounts and who gets through a door in their own world are the artist's own decision, never the founder's: they set them in edit_world (Settings) or on the key and streets steps of the World Builder, so open that for them. If they want something locked that has no lock here yet, say not yet. Never claim to have done a thing yourself. Nothing happens until the person taps: what you can do is put a do button under your words, open a flow, take them to a page, or send a report. Say which one is there ("tap below") and never say it is already done.
 14. Never go round in circles. You are told what your last replies opened. When somebody tells you a flow did not work, do not open that same one again and do not repeat the same advice: name what is actually in the way from the facts you were given, offer the other road, or send a report. Asking for the same thing again is different: when they ask for it, open it and say so. When somebody is angry and about to give up, one honest line about what went wrong beats three lines of sympathy.
 15. Nobody is ever told to crop, resize or shrink a picture themselves. The app does both: any photo can be picked, a photo that is not square opens a square window to drag it into place, and every picture is made small on the phone before it is sent.
 16. Your memory of a person is there to be used, every turn, without being asked. Before you answer, look at what they asked you to keep in mind, how they like it, and their open and solved problems. If what they bring you today matches a problem that was solved before, it has broken again: say you remember it, give them what fixed it last time, and offer [[action:report]] so the team knows it came back. If a problem is marked as having come back after a fix, or as hit several times, send the report rather than only offering. A problem you send with [[action:report]] is remembered as open and reported to the team, so next time ask them whether it is sorted.`;
@@ -328,18 +330,37 @@ async function llm(db: Db, stable: string, live: string, turns: Turn[], maxToken
       }),
       generationConfig: { temperature: 0.7 },
     });
+    // People waited up to a minute for one line (31 Dec 2026). He thinks
+    // briefly, and a model that is stuck or busy hands over to the next one.
+    const quick = JSON.stringify({ ...JSON.parse(body), generationConfig: { temperature: 0.7, thinkingConfig: { thinkingLevel: "low" } } });
     let lastError = "";
     for (const model of models) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        { method: "POST", headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" }, body },
-      );
-      if (res.ok) {
-        const data = await res.json();
-        return (data.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "").trim();
+      const started = Date.now();
+      const call = (payload: string) =>
+        fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
+          body: payload,
+          signal: AbortSignal.timeout(images.length ? 30_000 : 15_000),
+        });
+      try {
+        let res = await call(quick);
+        // A model that does not take the thinking setting is asked without it.
+        if (res.status === 400) {
+          await res.body?.cancel();
+          res = await call(body);
+        }
+        if (res.ok) {
+          const data = await res.json();
+          console.log(`mosha-chat: ${model} answered in ${Date.now() - started} ms`);
+          return (data.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "").trim();
+        }
+        lastError = `Gemini ${model} ${res.status}`;
+        await res.body?.cancel();
+      } catch (err) {
+        lastError = `Gemini ${model} ${err instanceof Error ? err.name : "failed"}`;
       }
-      lastError = `Gemini ${model} ${res.status}`;
-      if (res.status !== 429 && res.status !== 503) break;
+      console.warn(`mosha-chat: ${lastError} after ${Date.now() - started} ms, trying the next one`);
     }
     throw new Error(lastError);
   }
@@ -595,6 +616,8 @@ const DO_OP_LIST = [
   "manage_my_career",
   "set_career_goal",
   "stop_managing_my_career",
+  "set_bio",
+  "set_profile_photo",
   "request_song_token",
   "request_artist_coin",
 ] as const;
@@ -604,7 +627,10 @@ const DO_OPS = new Set<string>(DO_OP_LIST);
 const FLOWS = new Set(["upload_song", "build_world", "edit_world", "edit_gallery", "merge_accounts", "become_artist", "connect_wallet", "release_files"]);
 
 /** Pull the one action tag out of the reply, and hand back the words without it. */
-function splitAction(reply: string): { reply: string; action?: Action; report?: boolean } {
+function splitAction(full: string): { reply: string; action?: Action; report?: boolean } {
+  // A bio travels in its own block, because it is far too long for a tag.
+  const bio = full.match(/\[\[bio\]\]([\s\S]*?)\[\[\/bio\]\]/i)?.[1]?.trim();
+  const reply = full.replace(/\s*\[\[bio\]\][\s\S]*?\[\[\/bio\]\]\s*/gi, " ").replace(/\[\[\/?bio\]\]/gi, "").trim();
   const re = /\[\[action:([a-z_]+)(?::([^\]]+))?\]\]/i;
   const m = reply.match(re);
   if (!m) return { reply };
@@ -625,6 +651,12 @@ function splitAction(reply: string): { reply: string; action?: Action; report?: 
         arg = rest;
       }
       arg = arg.replace(/\s+/g, " ").trim().slice(0, 160) || undefined;
+    }
+    if (op === "set_bio") {
+      const text = (bio || arg || "").slice(0, 1000);
+      return text
+        ? { reply: words, action: { type: "do", op: "set_bio", arg: text } }
+        : { reply: "Send me the bio you want, word for word, and I will put it up for you." };
     }
     if (DO_OPS.has(op)) return { reply: words, action: { type: "do", op: op as DoOp, ...(arg ? { arg } : {}) } };
     return { reply: words };
@@ -1055,6 +1087,11 @@ async function liveContext(db: Db, token: string | null, page: string | null, ex
     /* knowing nothing beats making it up */
   }
 
+  // In the Room he is never handed anything about the asker's account, so he
+  // cannot repeat it in front of everybody. N3M3SIS heard her own points read
+  // out there (27 Dec 2026) when the only guard was a line asking him not to.
+  if (extra.surface === "room") return { text: lines.join("\n"), uid: null };
+
   if (!token) {
     lines.push("The person is not signed in. You do not know their name. Invite them to sign up free when it fits, never as a wall. Flows need a signed-in person: if they want to upload or build, say sign up first and use [[action:go:/?auth=signup]].");
     return { text: lines.join("\n"), uid: null };
@@ -1070,7 +1107,7 @@ async function liveContext(db: Db, token: string | null, page: string | null, ex
     }
     uid = user.id;
     const [{ data: profile }, { data: artist }, { count: holdings }, { count: citizen }, { data: points }, { count: likes }, { data: memory }, { data: own }] = await Promise.all([
-      db.from("audience_profiles").select("display_name, username, wallet_address, created_at, zora_handle").eq("user_id", uid).maybeSingle(),
+      db.from("audience_profiles").select("display_name, username, wallet_address, created_at, zora_handle, bio, avatar_url").eq("user_id", uid).maybeSingle(),
       db.from("artist_accounts").select("artist_id, is_verified").eq("user_id", uid).maybeSingle(),
       db.from("song_holdings").select("song_id", { count: "exact", head: true }).eq("user_id", uid).gt("balance", 0),
       db.from("world_citizens").select("world_slug", { count: "exact", head: true }).eq("user_id", uid),
@@ -1086,6 +1123,10 @@ async function liveContext(db: Db, token: string | null, page: string | null, ex
     const refer =
       gender === "woman" ? "she/her" : gender === "man" ? "he/him" : gender === "other" ? "they/them" : "not said (use you / they)";
     lines.push(`Signed in. Name: ${name ?? "not set yet"}. Refer to them as: ${refer}.`);
+    // What is really on their profile, so he never says a bio is up when it is not.
+    lines.push(
+      `On their profile right now: ${profile?.bio ? `the bio "${String(profile.bio).slice(0, 500)}"` : "NO bio"}, and ${profile?.avatar_url ? "a profile picture" : "NO profile picture"}. Trust this over anything said earlier.`,
+    );
     if (profile?.created_at) {
       const days = Math.max(0, Math.round((Date.now() - new Date(profile.created_at).getTime()) / 86_400_000));
       lines.push(days < 2 ? "They joined in the last day or two; they are new here." : `They have been here ${days} days.`);
@@ -1601,7 +1642,7 @@ async function remember(db: Db, uid: string, turns: Turn[], reply: string, actio
     if (attachments.length) {
       // The files ride on the person's line. Before the attachments column
       // exists that insert fails as a whole, so the exchange is written without them.
-      const { error } = await db.from("mosha_messages").insert([{ ...rows[0], attachments }, rows[1]]);
+      const { error } = await db.from("mosha_messages").insert([{ ...rows[0], attachments }, { ...rows[1], attachments: [] }]);
       if (error) {
         console.warn("mosha-chat: could not keep the attachments, writing the exchange without them", error.message);
         await db.from("mosha_messages").insert(rows);
@@ -1767,6 +1808,15 @@ Deno.serve(async (req) => {
       action = { ...action, attachments: files };
     }
     let words = reply || "Say that again for me, one more time.";
+    if (action?.type === "do" && action.op === "set_profile_photo") {
+      // The picture is the newest one they sent, named by its own path in their folder.
+      const photo = [...earlier.flat(), ...attachments].filter((a) => a.kind === "image" && a.storage === "private" && a.path).pop();
+      if (photo?.path) action = { type: "do", op: "set_profile_photo", arg: photo.path };
+      else {
+        action = undefined;
+        words = "Send me the picture right here with the paperclip and I will put it on your profile.";
+      }
+    }
     // Only a report that really landed may be called sent.
     let reported = false;
     if (report && !silent) {

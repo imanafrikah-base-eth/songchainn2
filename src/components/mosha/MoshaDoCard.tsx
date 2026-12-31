@@ -170,7 +170,7 @@ export function MoshaDoPopup({ jobId, op, arg }: { jobId: string; op: MoshaDoOp;
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{check.question}</p>
-          {check.note && <p className="mt-0.5 text-[11px] text-muted-foreground">{check.note}</p>}
+          {check.note && <p className="mt-0.5 max-h-40 overflow-y-auto whitespace-pre-line break-words text-[11px] text-muted-foreground">{check.note}</p>}
         </div>
         {close}
       </div>

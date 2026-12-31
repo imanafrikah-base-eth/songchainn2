@@ -5,6 +5,7 @@ import { supabase, isSupabaseConfigured } from '@/integrations/supabase/client';
 import { subscribeWalletChanges } from '@/lib/walletGate';
 import { ensureProfile, getProfile, upsertProfile } from '@/lib/localDb';
 import { profileHasRealName } from '@/lib/realName';
+import { onProfileChanged } from '@/lib/profileChanged';
 import { hasWalletProvider, getWalletProvider, connectWallet, signMessage, generateNonce, selectWallet, subscribeWallets, toChecksumAddress } from '@/lib/baseWallet';
 
 /* The profile row's own Update type, so a write never carries a column the
@@ -476,6 +477,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     void refreshProfile();
   }, [user, refreshProfile]);
+
+  // Mo$ha changes a bio or a picture outside every component; show it at once.
+  useEffect(() => onProfileChanged(() => void refreshProfile()), [refreshProfile]);
 
   const signInWithWallet = useCallback(async (walletRdns?: string) => {
     try {
