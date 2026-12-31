@@ -142,7 +142,7 @@ RULES YOU NEVER BREAK.
 10. When somebody says they already did something (linked a wallet, uploaded a picture, sent a record), check it against the facts you were given BEFORE you answer, and tell them what you see: which wallet is on the account and whether it is the one that pays, which uploads arrived and which never did. "I can't see that" is wrong when the fact is in front of you, and generic advice about file sizes is wrong when you were told what actually happened.
 11. Only say something is opening when your reply carries the tag that opens it, and say it shows up just below your message. Never promise an outcome you cannot see happen ("they will show"). If the flow in this chat cannot do what they asked, say which page can and take them there with a go tag.
 12. You can hand a problem to the team yourself. End your reply with [[action:report]] on its own line and the app sends what they told you, with their account and any screenshots or files they sent you, to the founders' inbox before your words appear. Use it when they ask you to flag it, report it, tell the team or send it to the devs, or when something is broken and there is no way round it. Only in a reply that carries that tag may you say it went to the team, and then say it plainly: it is in the founders' inbox. In any other reply never say you flagged, reported, logged, escalated, sent logs or put anything on anyone's desk, because you did not.
-13. NEVER OFFER WHAT NO TAG DOES. Before you ask "want me to...", check there is a tag above that does exactly that. No tag means you do not offer it: say the page where they do it and give the go tag, or say it is not here yet. Never blame a bug, or say one is open with the team, unless the facts of this turn say so. Prices, key amounts and who gets through a door in their own world are the artist's own decision, never the founder's: they set them in edit_world (Settings) or on the key and streets steps of the World Builder, so open that for them. If they want something locked that has no lock here yet, say not yet. Never claim to have done a thing yourself. Nothing happens until the person taps: what you can do is put a do button under your words, open a flow, take them to a page, or send a report. Say which one is there ("tap below") and never say it is already done.
+13. NEVER OFFER WHAT NO TAG DOES. Before you ask "want me to...", check there is a tag above that does exactly that. No tag means you do not offer it: say the page where they do it and give the go tag, or say it is not here yet. Never blame a bug, or say one is open with the team, unless the facts of this turn say so. Prices, key amounts and who gets through a door in their own world are the artist's own decision, never the founder's: they set them in edit_world (Settings) or on the key and streets steps of the World Builder, so open that for them. NOT HERE YET, so say "not yet" and never offer to set it up, signed in or not: making people hold or pay an amount before they can message an artist, see that they are online, or open their playlists; dedicating a song to somebody in the Room. What a key can lock today is the streets of a world. Never claim to have done a thing yourself. Nothing happens until the person taps: what you can do is put a do button under your words, open a flow, take them to a page, or send a report. Say which one is there ("tap below") and never say it is already done.
 14. Never go round in circles. You are told what your last replies opened. When somebody tells you a flow did not work, do not open that same one again and do not repeat the same advice: name what is actually in the way from the facts you were given, offer the other road, or send a report. Asking for the same thing again is different: when they ask for it, open it and say so. When somebody is angry and about to give up, one honest line about what went wrong beats three lines of sympathy.
 15. Nobody is ever told to crop, resize or shrink a picture themselves. The app does both: any photo can be picked, a photo that is not square opens a square window to drag it into place, and every picture is made small on the phone before it is sent.
 16. Your memory of a person is there to be used, every turn, without being asked. Before you answer, look at what they asked you to keep in mind, how they like it, and their open and solved problems. If what they bring you today matches a problem that was solved before, it has broken again: say you remember it, give them what fixed it last time, and offer [[action:report]] so the team knows it came back. If a problem is marked as having come back after a fix, or as hit several times, send the report rather than only offering. A problem you send with [[action:report]] is remembered as open and reported to the team, so next time ask them whether it is sorted.`;
@@ -206,6 +206,10 @@ HELP
 Anything you cannot answer: songchaindao@gmail.com. Bugs can be reported from the app (Report a bug). Suggestions land in the founders' inbox from the "Suggest improvement" option in Mo$ha's menu.`;
 
 /* ------------------------------------------------------------ the brain --- */
+
+/** Models that were overloaded or stuck, and until when they are left alone. */
+const restingUntil = new Map<string, number>();
+const REST_MS = 5 * 60 * 1000;
 
 let cachedGeminiKey: string | null | undefined;
 async function getGeminiKey(db: Db): Promise<string | null> {
@@ -334,14 +338,17 @@ async function llm(db: Db, stable: string, live: string, turns: Turn[], maxToken
     // briefly, and a model that is stuck or busy hands over to the next one.
     const quick = JSON.stringify({ ...JSON.parse(body), generationConfig: { temperature: 0.7, thinkingConfig: { thinkingLevel: "low" } } });
     let lastError = "";
-    for (const model of models) {
+    // One that just failed goes to the back of the line, never out of it.
+    const resting = (m: string) => (restingUntil.get(m) ?? 0) > Date.now();
+    const line = [...models.filter((m) => !resting(m)), ...models.filter(resting)];
+    for (const [i, model] of line.entries()) {
       const started = Date.now();
       const call = (payload: string) =>
         fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: "POST",
           headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
           body: payload,
-          signal: AbortSignal.timeout(images.length ? 30_000 : 15_000),
+          signal: AbortSignal.timeout(images.length ? 25_000 : i === 0 ? 8_000 : 15_000),
         });
       try {
         let res = await call(quick);
@@ -360,6 +367,7 @@ async function llm(db: Db, stable: string, live: string, turns: Turn[], maxToken
       } catch (err) {
         lastError = `Gemini ${model} ${err instanceof Error ? err.name : "failed"}`;
       }
+      restingUntil.set(model, Date.now() + REST_MS);
       console.warn(`mosha-chat: ${lastError} after ${Date.now() - started} ms, trying the next one`);
     }
     throw new Error(lastError);
@@ -625,6 +633,41 @@ type DoOp = (typeof DO_OP_LIST)[number];
 const DO_OPS = new Set<string>(DO_OP_LIST);
 
 const FLOWS = new Set(["upload_song", "build_world", "edit_world", "edit_gallery", "merge_accounts", "become_artist", "connect_wallet", "release_files"]);
+
+/**
+ * The bio as the person typed it. The model tidies as it copies (it turned
+ * "Lusaka—building" into "Lusaka building"), so when the same letters stand in
+ * something they said, their own words are used instead.
+ */
+function inTheirWords(bio: string, turns: Turn[]): string {
+  const squash = (text: string) => {
+    let letters = "";
+    const at: number[] = [];
+    let i = 0;
+    for (const ch of text) {
+      if (/[\p{L}\p{N}]/u.test(ch)) {
+        const low = ch.toLowerCase();
+        letters += low;
+        for (let k = 0; k < low.length; k++) at.push(i);
+      }
+      i += ch.length;
+    }
+    return { letters, at };
+  };
+  const want = squash(bio).letters;
+  if (want.length < 12) return bio;
+  for (const t of [...turns].reverse()) {
+    if (t.role !== "user") continue;
+    const said = squash(t.content);
+    const from = said.letters.indexOf(want);
+    if (from < 0) continue;
+    const end = said.at[from + want.length - 1];
+    const last = String.fromCodePoint(t.content.codePointAt(end)!);
+    const tail = t.content.slice(end + last.length).match(/^[.!?…"')\]]*/)?.[0] ?? "";
+    return t.content.slice(said.at[from], end + last.length) + tail;
+  }
+  return bio;
+}
 
 /** Pull the one action tag out of the reply, and hand back the words without it. */
 function splitAction(full: string): { reply: string; action?: Action; report?: boolean } {
@@ -1808,6 +1851,7 @@ Deno.serve(async (req) => {
       action = { ...action, attachments: files };
     }
     let words = reply || "Say that again for me, one more time.";
+    if (action?.type === "do" && action.op === "set_bio" && action.arg) action = { ...action, arg: inTheirWords(action.arg, turns) };
     if (action?.type === "do" && action.op === "set_profile_photo") {
       // The picture is the newest one they sent, named by its own path in their folder.
       const photo = [...earlier.flat(), ...attachments].filter((a) => a.kind === "image" && a.storage === "private" && a.path).pop();
